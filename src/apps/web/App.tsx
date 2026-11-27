@@ -21,6 +21,7 @@ import { NewTradePage } from "./NewTradePage";
 import { ResetPasswordPage } from "./ResetPasswordPage";
 import { PrivacyPage } from "./PrivacyPage";
 import { TopplistaPage } from "./TopplistaPage";
+import { JulkalenderPage } from "./JulkalenderPage";
 import { PlayerCollectionPage } from "./PlayerCollectionPage";
 import { AdminPage } from "./AdminPage";
 import { featuredCollection } from "../../data/packs";
@@ -215,6 +216,7 @@ export default function App() {
         <Route path="/handel"   element={<Navigate to="/butik" replace />} />
         <Route path="/uppgradering" element={<Navigate to="/samling" replace />} />
         <Route path="/topplista" element={<TopplistaPage currentUser={currentUser} />} />
+        <Route path="/julkalender" element={<JulkalenderPage currentUser={currentUser} />} />
         <Route path="/byte"     element={<TradePage currentUser={currentUser} />} />
         <Route path="/byte/ny"  element={<NewTradePage currentUser={currentUser} />} />
         <Route path="/byte/marknad" element={<Navigate to="/byte" replace />} />

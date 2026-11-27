@@ -16,14 +16,14 @@ import { useIsDesktop } from "../../utils/useMediaQuery";
 import { upgradeCardsRequired, upgradeTierTarget, type CollectionProgress, type Trophy } from "../../types/game";
 
 type View = "alla" | "saknas" | "dubbletter";
-type GridRarity = Exclude<CardRarity, "special">;
+type GridRarity = Exclude<CardRarity, "special" | "julkort">;
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "alla", label: "Alla" },
   { id: "saknas", label: "Saknas" },
   { id: "dubbletter", label: "Dubbletter" },
 ];
-// Special has no grid section: those Cards live on the Troféer shelf.
+// Special and Julkort have no grid section: those Cards live on their own shelves.
 const SECTION_RARITIES: GridRarity[] = ["legendary", "epic", "rare", "common"];
 
 const pct = (owned: number, total: number) => (total === 0 ? 0 : Math.round((owned / total) * 100));
@@ -78,7 +78,7 @@ export function CollectionPage({ userEmail }: { userEmail: string | null }) {
   const collectionProgress = useMemo(
     () =>
       collections.map((c) => {
-        const list = cards.filter((card) => card.collectionId === c.id && card.rarity !== "special");
+        const list = cards.filter((card) => card.collectionId === c.id && card.rarity !== "special" && card.rarity !== "julkort");
         return { id: c.id, label: c.label, owned: list.filter((card) => (copies.get(card.id) ?? 0) > 0).length, total: list.length };
       }),
     [copies],
@@ -167,6 +167,8 @@ export function CollectionPage({ userEmail }: { userEmail: string | null }) {
   }
 
   const shelf = trophies.filter((t) => t.collectionId === collectionId);
+  // Only Julkort the player owns are shown: the card itself stays a surprise until Lucka 24.
+  const julkort = collectionCards.filter((c) => c.rarity === "julkort" && (copies.get(c.id) ?? 0) > 0);
   const totalShown = sections.reduce((n, s) => n + s.items.length, 0);
   const total = progress?.total;
 
@@ -336,6 +338,20 @@ export function CollectionPage({ userEmail }: { userEmail: string | null }) {
                   </div>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        {julkort.length > 0 && (
+          <section aria-labelledby="julkort">
+            <h2 id="julkort" className="mb-2 text-sm font-semibold uppercase tracking-wider text-rarity-julkort">❄ Julkort</h2>
+            <div className="flex gap-3 overflow-x-auto pb-1">
+              {julkort.map((card) => (
+                <div key={card.id} className="w-24 shrink-0">
+                  <CardThumb card={card} copies={copies.get(card.id) ?? 0} onSelect={setSelected} />
+                  <p className="mt-0.5 text-center text-[10px] leading-tight text-secondary">Från lucka 24</p>
+                </div>
+              ))}
             </div>
           </section>
         )}

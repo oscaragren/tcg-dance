@@ -289,6 +289,20 @@ db.exec(`
     created_at          TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS events_seeded (id TEXT PRIMARY KEY);
+  -- One row per opened Lucka. reward is the configured reward (JSON) as it was
+  -- when opened; a Chest or Pack is opened later (claimed_at), and diamonds +
+  -- card_ids record what it actually paid out, for the admin Julkalender view.
+  CREATE TABLE IF NOT EXISTS lucka_opens (
+    year       INTEGER NOT NULL,
+    day        INTEGER NOT NULL,
+    user_id    TEXT NOT NULL,
+    reward     TEXT NOT NULL,
+    opened_at  TEXT NOT NULL,
+    claimed_at TEXT,
+    diamonds   INTEGER NOT NULL DEFAULT 0,
+    card_ids   TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY (year, day, user_id)
+  );
   CREATE TABLE IF NOT EXISTS event_gift_claims (
     event_id   TEXT NOT NULL,
     user_id    TEXT NOT NULL,

@@ -1,4 +1,4 @@
-export type CardRarity = "special" | "legendary" | "epic" | "rare" | "common";
+export type CardRarity = "julkort" | "special" | "legendary" | "epic" | "rare" | "common";
 
 export interface DanceCard {
   id: string;
@@ -18,6 +18,7 @@ export interface DanceCard {
 }
 
 export const rarityOrder: Record<CardRarity, number> = {
+  julkort: -1,
   special: 0,
   legendary: 1,
   epic: 2,

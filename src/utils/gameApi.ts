@@ -1,4 +1,4 @@
-import type { Achievement, AnnouncementBanner, AnnouncementsResponse, BuyPackResponse, CardForTrade, CollectionAvailability, ChestsMutationResponse, ChestsResponse, ChestType, ClaimAchievementResponse, ClaimDailyDiamondsResponse, ClaimWeeklyGoalResponse, CollectChestResponse, ComebackSummary, StarterResponse, CollectionProgress, GameState, LeaderboardEntry, MarketTraderForCard, PlayerProfile, Trade, TradeMatch, Trophy, UpgradePick, UpgradeResponse, UserSearchResult, WaitingResponse, WeeklyGoalsResponse, WhatsNewSheet } from "../types/game";
+import type { Achievement, ClaimLuckaResponse, JulkalenderResponse, OpenLuckaResponse, AnnouncementBanner, AnnouncementsResponse, BuyPackResponse, CardForTrade, CollectionAvailability, ChestsMutationResponse, ChestsResponse, ChestType, ClaimAchievementResponse, ClaimDailyDiamondsResponse, ClaimWeeklyGoalResponse, CollectChestResponse, ComebackSummary, StarterResponse, CollectionProgress, GameState, LeaderboardEntry, MarketTraderForCard, PlayerProfile, Trade, TradeMatch, Trophy, UpgradePick, UpgradeResponse, UserSearchResult, WaitingResponse, WeeklyGoalsResponse, WhatsNewSheet } from "../types/game";
 
 export const MAINTENANCE_EVENT = "tcg:maintenance";
 
@@ -291,4 +291,17 @@ export async function claimStarterStep(stepId: string): Promise<void> {
 /** Tells the server the player opened Samling (a Starter step). */
 export async function markCollectionViewed(): Promise<void> {
   await requestJson<unknown>("/api/game/starter/collection-viewed", { method: "POST" });
+}
+
+export async function fetchJulkalender(): Promise<JulkalenderResponse> {
+  return requestJson<JulkalenderResponse>("/api/game/julkalender", { method: "GET" });
+}
+
+export async function openLucka(day: number): Promise<OpenLuckaResponse> {
+  return requestJson<OpenLuckaResponse>(`/api/game/julkalender/${day}/open`, { method: "POST" });
+}
+
+/** Opens the Chest or Pack a Lucka gave. */
+export async function claimLucka(year: number, day: number): Promise<ClaimLuckaResponse> {
+  return requestJson<ClaimLuckaResponse>(`/api/game/julkalender/${year}/${day}/claim`, { method: "POST" });
 }

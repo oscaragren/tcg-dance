@@ -119,7 +119,7 @@ export type AdminStats = {
     cardsOwned: number;
   };
   daily: { date: string; signups: number; activePlayers: number; packs: number; upgrades: number; trades: number }[];
-  diamondFlow: { daily: number; eventGifts: number; streakBonus: number; weeklyGoals: number; achievements: number; chestRewards: number; starterRewards: number; comebackGifts: number; packs: number; chests: number; slots: number };
+  diamondFlow: { daily: number; eventGifts: number; streakBonus: number; weeklyGoals: number; achievements: number; chestRewards: number; starterRewards: number; comebackGifts: number; julkalender: number; packs: number; chests: number; slots: number };
   upgradesByTier: { from: string; to: string; count: number; cardsPerUpgrade: number }[];
   leaders: Record<"packs" | "upgrades" | "trades" | "diamonds" | "collection", AdminLeader[]>;
   topCards: { cardId: string; rarity: string; copies: number; owners: number }[];
@@ -421,7 +421,7 @@ export async function endAdminEvent(id: string): Promise<void> {
 
 export type AdminDiamondFlowDay = {
   date: string;
-  sources: { daily: number; streak: number; weeklyGoals: number; achievements: number; chestPayouts: number; eventGifts: number; adminGrants: number; starterRewards: number; comebackGifts: number };
+  sources: { daily: number; streak: number; weeklyGoals: number; achievements: number; chestPayouts: number; eventGifts: number; adminGrants: number; starterRewards: number; comebackGifts: number; julkalender: number };
   sinks: { packs: number; chests: number; slots: number };
   earned: number;
   spent: number;
@@ -456,4 +456,36 @@ export async function fetchAdminMaintenance(): Promise<MaintenanceStatus> {
 
 export async function saveAdminMaintenance(body: { on: boolean; reopensAt?: string; note?: string }): Promise<MaintenanceStatus> {
   return adminRequest<MaintenanceStatus>("/api/admin/maintenance", { method: "PUT", body: JSON.stringify(body) });
+}
+
+// ── Julkalender ──
+export type AdminLuckaReward =
+  | { type: "diamonds"; amount: number }
+  | { type: "chest"; chestType: string; label: string }
+  | { type: "pack"; collectionId: string; label: string }
+  | { type: "julkort"; card: { id: string; name: string } | null };
+
+export type AdminLucka = {
+  day: number;
+  date: string | null;
+  reward: AdminLuckaReward | null;
+  /** Players who opened the Lucka. */
+  opened: number;
+  /** Of those, how many have opened its Chest or Pack (equals opened for Diamonds and the Julkort). */
+  claimed: number;
+  diamonds: number;
+  copiesByRarity: Record<string, number>;
+};
+
+export type AdminJulkalender = {
+  year: number | null;
+  years: number[];
+  today: number | null;
+  players: number;
+  problems: string[];
+  luckor: AdminLucka[];
+};
+
+export async function fetchAdminJulkalender(year?: number): Promise<AdminJulkalender> {
+  return adminRequest<AdminJulkalender>(`/api/admin/julkalender${year ? `?year=${year}` : ""}`, { method: "GET" });
 }

@@ -5,6 +5,7 @@ import { CollectionScoreboard } from "./CollectionScoreboard";
 import { DiamondIcon } from "./DiamondIcon";
 import { HemBanner, StreakTrack, WeeklyGoalTiles } from "./HemParts";
 import { IncomingTradePill } from "./IncomingTradePill";
+import { JulkalenderButton } from "./JulkalenderButton";
 import { WaitingStrip } from "./WaitingStrip";
 
 type DailyItem = Extract<WaitingItem, { type: "daily" }>;
@@ -61,6 +62,8 @@ export function HemDesktop(p: HemDesktopProps) {
           <span className="shrink-0 text-sm text-secondary">pågår · se belöningar</span>
         </button>
       )}
+
+      <JulkalenderButton className="px-4 py-3" />
 
       <div className="grid grid-cols-12 gap-4">
         <section aria-label="Dagens" className="col-span-4 flex flex-col gap-3 rounded-xl border bg-surface p-4 [&_section]:mx-0">

@@ -9,6 +9,7 @@ import { HemDesktop } from "../../components/web/HemDesktop";
 import { HemBanner, StreakTrack, WeeklyGoalTiles } from "../../components/web/HemParts";
 import { ProgressRing } from "../../components/web/ProgressRing";
 import { IncomingTradePill } from "../../components/web/IncomingTradePill";
+import { JulkalenderButton } from "../../components/web/JulkalenderButton";
 import { WaitingStrip } from "../../components/web/WaitingStrip";
 import type { DanceCard } from "../../data/cards";
 import { collections } from "../../data/packs";
@@ -195,6 +196,8 @@ export function LoggedInHomePage({ username, userEmail, pendingTradeCount }: Log
           <span className="shrink-0 text-xs text-secondary">pågår · se belöningar</span>
         </button>
       )}
+
+      <JulkalenderButton className="mx-4" />
 
       <HemBanner banner={banner} onDismiss={dismissBanner} className="mx-4" />
 

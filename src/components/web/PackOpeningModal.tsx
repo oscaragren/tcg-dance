@@ -18,6 +18,7 @@ const rarityLabel: Record<string, string> = {
   epic: "text-text",
   legendary: "text-rarity-legendary",
   special: "text-rarity-epic",
+  julkort: "text-rarity-julkort",
 };
 
 const rarityGlow: Record<string, string> = {
@@ -26,6 +27,7 @@ const rarityGlow: Record<string, string> = {
   epic: "drop-shadow(0 0 12px rgba(168,85,247,0.75))",
   legendary: "drop-shadow(0 0 16px rgba(251,191,36,0.9))",
   special: "drop-shadow(0 0 18px rgba(217,70,239,0.95))",
+  julkort: "drop-shadow(0 0 22px rgba(255,95,95,0.95))",
 };
 
 export function PackOpeningModal({ packLabel, cards, onClose }: PackOpeningModalProps) {

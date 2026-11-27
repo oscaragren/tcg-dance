@@ -8,7 +8,7 @@ export type PackConfig = {
   purchasable?: boolean;
   /** ISO time the pack goes on sale, e.g. "2026-09-25T12:00:00+02:00". Enforced server-side. */
   releaseAt?: string;
-  rarityChances: Record<CardRarity, number>;
+  rarityChances: Partial<Record<CardRarity, number>>;
 };
 
 export type CollectionConfig = {

@@ -17,6 +17,7 @@ const SOURCES: { key: keyof AdminDiamondFlowDay["sources"]; label: string }[] = 
   { key: "eventGifts", label: "Eventgåvor" },
   { key: "starterRewards", label: "Kom igång" },
   { key: "comebackGifts", label: "Comeback" },
+  { key: "julkalender", label: "Julkalender" },
   { key: "adminGrants", label: "Admin-gåvor" },
 ];
 const SINKS: { key: keyof AdminDiamondFlowDay["sinks"]; label: string }[] = [

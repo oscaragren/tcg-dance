@@ -32,6 +32,7 @@ export default {
           epic: "var(--color-rarity-epic)",
           legendary: "var(--color-rarity-legendary)",
           special: "var(--color-rarity-special)",
+          julkort: "var(--color-rarity-julkort)",
         },
       },
       fontFamily: {

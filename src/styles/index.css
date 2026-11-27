@@ -28,3 +28,64 @@
 @media (prefers-reduced-motion: reduce) {
   .card-holo::after { animation: none; }
 }
+
+/* ── Julkalender ──────────────────────────────────────────────────────────── */
+/* Christmas red and pine green on top of the bar theme; gold comes from the
+   Legendary colour so the calendar still feels like part of Peppelinos Bar. */
+:root {
+  --color-jul-red: #b3262e;
+  --color-jul-red-deep: #6e1419;
+  --color-jul-green: #1f6b45;
+  --color-jul-gold: var(--color-rarity-legendary);
+}
+
+@keyframes snow-fall {
+  0%   { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  10%  { opacity: .9; }
+  100% { transform: translate3d(2.5rem, 105vh, 0) rotate(240deg); opacity: 0; }
+}
+.snowflake {
+  position: absolute;
+  top: 0;
+  color: rgba(244, 232, 214, .75);
+  pointer-events: none;
+  animation: snow-fall linear infinite;
+  user-select: none;
+}
+
+/* A Lucka is a little door hung in a frame: the door swings open on its left hinge. */
+.lucka { perspective: 700px; }
+.lucka-door {
+  transform-origin: left center;
+  transition: transform .65s cubic-bezier(.3, .7, .3, 1), opacity .65s;
+  backface-visibility: hidden;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255,255,255,.12), transparent 55%),
+    linear-gradient(160deg, var(--color-jul-red), var(--color-jul-red-deep));
+}
+.lucka-door.is-green {
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255,255,255,.12), transparent 55%),
+    linear-gradient(160deg, var(--color-jul-green), #10391f);
+}
+.lucka-door.is-opening { transform: rotateY(-105deg); opacity: .2; }
+
+@keyframes lucka-glow {
+  0%, 100% { box-shadow: 0 0 0 2px var(--color-jul-gold), 0 0 14px 2px rgba(242,195,91,.35); }
+  50%      { box-shadow: 0 0 0 2px var(--color-jul-gold), 0 0 26px 6px rgba(242,195,91,.6); }
+}
+.lucka-today { animation: lucka-glow 2.2s ease-in-out infinite; }
+
+@keyframes jul-pop {
+  0%   { transform: scale(.6); opacity: 0; }
+  70%  { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.jul-pop { animation: jul-pop .45s cubic-bezier(.3, .7, .3, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake { display: none; }
+  .lucka-door { transition: none; }
+  .lucka-today { animation: none; box-shadow: 0 0 0 2px var(--color-jul-gold); }
+  .jul-pop { animation: none; }
+}

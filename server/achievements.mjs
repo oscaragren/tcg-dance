@@ -1,6 +1,6 @@
 // One Achievement table, the same for every Collection. Rewards are the final
-// payouts. Special cards are left out of everything here: a Collection is
-// complete when every non-Special Card is owned (see GLOSSARY.md).
+// payouts. Special cards and Julkort are left out of everything here: a
+// Collection is complete when every other Card is owned (see GLOSSARY.md).
 const FIRST_OF_RARITY = { rare: 50, epic: 150, legendary: 500 };
 const EVERY_OF_RARITY = { common: 500, rare: 1000, epic: 2000, legendary: 3000 };
 const FULL_COLLECTION = 5000;
@@ -11,6 +11,9 @@ const UNIQUE_MILESTONES = [
   { target: 100, reward: 40 },
   { target: 200, reward: 80 },
 ];
+
+// Rarities outside the Upgrade ladder count towards nothing here.
+const OUTSIDE_LADDER = new Set(["special", "julkort"]);
 
 const RARITY_LABEL = { common: "common", rare: "rare", epic: "epic", legendary: "legendary" };
 const cap = (word) => word[0].toUpperCase() + word.slice(1);
@@ -23,7 +26,7 @@ export function buildAchievementDefinitions(allCards, collections) {
   const definitions = [];
 
   for (const collection of collections) {
-    const cards = allCards.filter((c) => c.collectionId === collection.id && c.rarity !== "special");
+    const cards = allCards.filter((c) => c.collectionId === collection.id && !OUTSIDE_LADDER.has(c.rarity));
     if (cards.length === 0) continue;
     const shortLabel = shortLabelFor(collection);
     const total = cards.length;
@@ -85,7 +88,7 @@ export function buildAchievementDefinitions(allCards, collections) {
 }
 
 export function computeAchievementProgress(definition, ownedCardIdSet, allCards) {
-  let pool = allCards.filter((c) => c.collectionId === definition.collectionId && c.rarity !== "special");
+  let pool = allCards.filter((c) => c.collectionId === definition.collectionId && !OUTSIDE_LADDER.has(c.rarity));
   if (definition.rarity) pool = pool.filter((c) => c.rarity === definition.rarity);
   const owned = pool.filter((c) => ownedCardIdSet.has(c.id)).length;
   return { progress: Math.min(owned, definition.target), target: definition.target, complete: owned >= definition.target };

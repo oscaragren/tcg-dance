@@ -8,6 +8,7 @@ import { loadGameCatalog } from "./gameCatalog.mjs";
 import { runRelaunchMigration, readRelaunchMigrationMarker } from "./relaunch-migration.mjs";
 import { buildAchievementDefinitions, computeAchievementProgress } from "./achievements.mjs";
 import { getMaintenance, setMaintenance, liftMaintenanceIfDue } from "./maintenance.mjs";
+import { LUCKA_COUNT, luckaDate, luckaDayOn, julkalenderProblems } from "./julkalender.mjs";
 
 /**
  * Build the game server. Everything that touches the outside world is injected:
@@ -89,6 +90,8 @@ function syncCardPool(allCards, copiesPerRarity, collectionsMap) {
 
   db.transaction(() => {
     for (const card of allCards) {
+      // A Julkort is given to everyone who opens Lucka 24, so it has no finite supply.
+      if (card.rarity === "julkort") continue;
       const existing = existingPool.get(card.id);
       // Copies added by Top-ups stay on top of the configured amount.
       const total = copiesFor(card, copiesPerRarity, collectionsMap) + (existing?.bonus_copies ?? 0);
@@ -110,7 +113,7 @@ function syncCardPool(allCards, copiesPerRarity, collectionsMap) {
 
 // ── Startup: load catalog once ────────────────────────────────────────────────
 
-const { cards: allCards, collections, dailyDiamonds, copiesPerRarity, events, chestPayouts, weeklyGoals = [], topUp: topUpConfig } = (catalog ?? (await loadGameCatalog()));
+const { cards: allCards, collections, dailyDiamonds, copiesPerRarity, events, chestPayouts, weeklyGoals = [], topUp: topUpConfig, julkalender = null } = (catalog ?? (await loadGameCatalog()));
 const cardById = new Map(allCards.map((c) => [c.id, c]));
 const collectionsMap = new Map(collections.map((c) => [c.id, c]));
 syncCardPool(allCards, copiesPerRarity, collectionsMap);
@@ -846,7 +849,7 @@ app.get("/api/game/collections", (_request, response) => {
 });
 
 // Topplista — players ranked by points for unique Cards owned across all
-// Collections: Common 1, Rare 5, Epic 10, Legendary 20. Special left out.
+// Collections: Common 1, Rare 5, Epic 10, Legendary 20. Special and Julkort left out.
 // Ties break on unique Legendary, then Epic, then Rare. Copies never count.
 // Players still tied share the rank (1, 2, 2, 4) and are listed alphabetically.
 const TOPPLISTA_POINTS = { common: 1, rare: 5, epic: 10, legendary: 20 };
@@ -1506,7 +1509,7 @@ app.post("/api/achievements/:id/claim", authed, (request, response) => {
 // arbitraging. "special" sits outside the ladder (one copy each, extremely
 // rare pack pulls) — 2x legendary is a judgement call; tune it here if it
 // misjudges real trades. Used only for admin fraud heuristics, never for gameplay.
-const RARITY_VALUE = { common: 1, rare: 100, epic: 1500, legendary: 15000, special: 30000 };
+const RARITY_VALUE = { common: 1, rare: 100, epic: 1500, legendary: 15000, special: 30000, julkort: 0 };
 
 // Diamonds expressed in the same unit, derived from what a pack actually costs:
 // `price` diamonds buys `cardCount` cards, so one diamond is worth a pack's
@@ -1717,14 +1720,15 @@ function ownedCountMap(userId) {
 }
 
 // Available for Trade (GLOSSARY): every Copy beyond the first, unless the player
-// has set the Card to Behåll. Derived, never stored.
+// has set the Card to Behåll. Derived, never stored. A Julkort can never be traded.
+const NEVER_TRADED = new Set(["special", "julkort"]);
 function availableForTrade(userId) {
   const kept = new Set(
     db.prepare("SELECT card_id FROM kept_cards WHERE user_id = ?").all(userId).map((r) => r.card_id),
   );
   const result = [];
   for (const [cardId, owned] of ownedCountMap(userId)) {
-    if (kept.has(cardId) || owned < 2 || cardById.get(cardId)?.rarity === "special") continue;
+    if (kept.has(cardId) || owned < 2 || NEVER_TRADED.has(cardById.get(cardId)?.rarity)) continue;
     result.push({ cardId, quantity: owned - 1 });
   }
   return result;
@@ -1869,6 +1873,10 @@ function validateTradeProposal({
   }
   if (requestedCardIds.length === 0 && requestedDiamonds === 0) {
     return { status: 400, message: "Du måste begära minst ett kort eller diamanter." };
+  }
+
+  if ([...offeredCardIds, ...requestedCardIds].some((id) => cardById.get(id)?.rarity === "julkort")) {
+    return { status: 400, message: "Julkort kan inte bytas." };
   }
 
   const stmtCountOwned = db.prepare("SELECT COUNT(*) AS n FROM owned_cards WHERE user_id = ? AND card_id = ?");
@@ -2946,6 +2954,237 @@ app.post("/api/game/events/:id/gift", authed, (request, response) => {
   response.json({ ...buildChestsResponse(userId), state: buildStateResponse(userId) });
 });
 
+// ── Julkalender ──────────────────────────────────────────────────────────────
+// 24 Luckor, 1–24 December (GLOSSARY: Julkalender, Lucka). A Lucka opens only on
+// its own Stockholm day; a missed one is gone. Every player gets the same
+// reward from the same Lucka. Diamonds and the Julkort are handed over when the
+// Lucka opens. A Chest or Pack belongs to the player from that moment but is
+// opened by a second tap (no wait, no Chest slot), which may come any time
+// later, even after December. Lucka Chests pay from the current table with no
+// Event multiplier.
+
+for (const problem of julkalenderProblems(julkalender, { cardById, collectionsMap })) {
+  console.warn(`Julkalender ${julkalender?.year}: ${problem}`);
+}
+const luckaRewardByDay = new Map((julkalender?.luckor ?? []).map((l) => [l.day, l.reward]));
+
+const stmtLuckaOpens = db.prepare("SELECT * FROM lucka_opens WHERE user_id = ? AND year = ?");
+const stmtLuckaOpen = db.prepare("SELECT * FROM lucka_opens WHERE user_id = ? AND year = ? AND day = ?");
+const stmtPendingLuckor = db.prepare("SELECT * FROM lucka_opens WHERE user_id = ? AND claimed_at IS NULL ORDER BY year, day");
+
+/** The Lucka day today is in the configured calendar, or null outside 1–24 December. */
+function todaysLuckaDay() {
+  return julkalender ? luckaDayOn(julkalender.year, todayIso()) : null;
+}
+
+/** What the player sees of a reward: never a hidden one, so the Julkort stays a surprise. */
+function publicLuckaReward(reward) {
+  if (reward.type === "chest") return { type: "chest", chestType: reward.chestType, label: CHEST_TYPES[reward.chestType]?.label ?? reward.chestType };
+  if (reward.type === "pack") {
+    const c = collectionsMap.get(reward.collectionId);
+    return { type: "pack", collectionId: reward.collectionId, label: c?.pack?.label ?? c?.label ?? reward.collectionId };
+  }
+  if (reward.type === "julkort") return { type: "julkort", card: cardById.get(reward.cardId) ?? null };
+  return { type: "diamonds", amount: reward.amount };
+}
+
+function publicOpenedLucka(row) {
+  return {
+    year: row.year,
+    day: row.day,
+    status: "opened",
+    reward: publicLuckaReward(JSON.parse(row.reward)),
+    claimed: row.claimed_at !== null,
+    diamonds: row.diamonds,
+    cards: JSON.parse(row.card_ids).map((id) => cardById.get(id)).filter(Boolean),
+  };
+}
+
+function buildJulkalenderResponse(userId) {
+  const pending = stmtPendingLuckor.all(userId).map(publicOpenedLucka);
+  const today = todaysLuckaDay();
+  if (!julkalender) return { visible: pending.length > 0, year: null, today: null, todayUnopened: false, luckor: [], pending };
+  const { year } = julkalender;
+  const opened = new Map(stmtLuckaOpens.all(userId, year).map((r) => [r.day, r]));
+  const todayIsoDate = todayIso();
+  const luckor = [];
+  for (let day = 1; day <= LUCKA_COUNT; day++) {
+    const row = opened.get(day);
+    if (row) { luckor.push(publicOpenedLucka(row)); continue; }
+    const date = luckaDate(year, day);
+    luckor.push({ year, day, status: date < todayIsoDate ? "missed" : date === todayIsoDate ? "today" : "locked" });
+  }
+  return {
+    visible: today !== null || pending.length > 0,
+    year,
+    today,
+    todayUnopened: today !== null && !opened.has(today),
+    luckor,
+    pending,
+  };
+}
+
+app.get("/api/game/julkalender", authed, (request, response) => {
+  response.json(buildJulkalenderResponse(request.auth.userId));
+});
+
+app.post("/api/game/julkalender/:day/open", authed, (request, response) => {
+  const userId = request.auth.userId;
+  const day = Number(request.params.day);
+  const today = todaysLuckaDay();
+  if (today === null || day !== today) {
+    response.status(400).json({ message: day < (today ?? LUCKA_COUNT + 1) ? "Den luckan är redan stängd." : "Den luckan går inte att öppna än." });
+    return;
+  }
+  const reward = luckaRewardByDay.get(day);
+  if (!reward) { response.status(409).json({ message: "Luckan är inte klar än. Försök igen senare i dag." }); return; }
+  if (reward.type === "julkort" && cardById.get(reward.cardId)?.rarity !== "julkort") {
+    response.status(409).json({ message: "Luckan är inte klar än. Försök igen senare i dag." });
+    return;
+  }
+  const { year } = julkalender;
+  ensurePlayerState(userId);
+  try {
+    db.transaction(() => {
+      const instant = reward.type === "diamonds" || reward.type === "julkort";
+      const now = iso(clock.now());
+      const inserted = db.prepare(
+        `INSERT OR IGNORE INTO lucka_opens (year, day, user_id, reward, opened_at, claimed_at, diamonds, card_ids)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        year, day, userId, JSON.stringify(reward), now, instant ? now : null,
+        reward.type === "diamonds" ? reward.amount : 0,
+        reward.type === "julkort" ? JSON.stringify([reward.cardId]) : "[]",
+      );
+      if (inserted.changes === 0) throw new Error("Du har redan öppnat den här luckan.");
+      if (reward.type === "diamonds") {
+        db.prepare("UPDATE player_state SET diamonds = diamonds + ? WHERE user_id = ?").run(reward.amount, userId);
+        logGameEvent(userId, "lucka", { diamonds: reward.amount, reason: `${year}-${day}` });
+      } else if (reward.type === "julkort") {
+        if (grantCard(userId, reward.cardId)) addWeeklyGoalProgress(userId, "newCards", 1);
+        logGameEvent(userId, "lucka", { collectionId: cardById.get(reward.cardId).collectionId, quantity: 1, reason: `${year}-${day}` });
+      }
+    })();
+  } catch (err) {
+    response.status(409).json({ message: err.message });
+    return;
+  }
+  response.json({
+    lucka: publicOpenedLucka(stmtLuckaOpen.get(userId, year, day)),
+    julkalender: buildJulkalenderResponse(userId),
+    state: buildStateResponse(userId),
+  });
+});
+
+// Opens the Chest or Pack a Lucka gave. Works any time after the Lucka was opened.
+app.post("/api/game/julkalender/:year/:day/claim", authed, (request, response) => {
+  const userId = request.auth.userId;
+  const year = Number(request.params.year);
+  const day = Number(request.params.day);
+  const row = stmtLuckaOpen.get(userId, year, day);
+  if (!row) { response.status(404).json({ message: "Den luckan har du inte öppnat." }); return; }
+  if (row.claimed_at) { response.status(409).json({ message: "Den är redan öppnad." }); return; }
+  const reward = JSON.parse(row.reward);
+
+  let diamonds = 0;
+  let cardIds = [];
+  if (reward.type === "chest") {
+    const config = CHEST_TYPES[reward.chestType];
+    if (!config) { response.status(400).json({ message: "Okänd kista." }); return; }
+    diamonds = rollDiamonds(chestPayout(reward.chestType));
+  } else if (reward.type === "pack") {
+    if (!collectionsMap.get(reward.collectionId)?.pack) {
+      response.status(409).json({ message: "Packet är inte tillgängligt än." });
+      return;
+    }
+  } else {
+    response.status(400).json({ message: "Det finns inget att öppna." });
+    return;
+  }
+
+  try {
+    db.transaction(() => {
+      // Claim first so a double-submit can't pay twice or burn pool Copies.
+      const info = db.prepare(
+        "UPDATE lucka_opens SET claimed_at = ? WHERE user_id = ? AND year = ? AND day = ? AND claimed_at IS NULL",
+      ).run(iso(clock.now()), userId, year, day);
+      if (info.changes === 0) throw new Error("Den är redan öppnad.");
+
+      if (reward.type === "chest") {
+        for (const roll of CHEST_TYPES[reward.chestType].cardRolls) {
+          if (random() >= roll.chance) continue;
+          const cardId = drawCardOfRarityTx(roll.rarity);
+          if (cardId) cardIds.push(cardId);
+        }
+        db.prepare("UPDATE player_state SET diamonds = diamonds + ? WHERE user_id = ?").run(diamonds, userId);
+        let newCards = 0;
+        for (const cardId of cardIds) if (grantCard(userId, cardId)) newCards += 1;
+        addWeeklyGoalProgress(userId, "newCards", newCards);
+      } else {
+        const collection = collectionsMap.get(reward.collectionId);
+        cardIds = openPackCards(collection.pack, reward.collectionId).map((c) => c.id);
+        receivePacks(userId, reward.collectionId, 1, cardIds.map((id) => cardById.get(id)), 0);
+      }
+      db.prepare("UPDATE lucka_opens SET diamonds = ?, card_ids = ? WHERE user_id = ? AND year = ? AND day = ?")
+        .run(diamonds, JSON.stringify(cardIds), userId, year, day);
+      logGameEvent(userId, "lucka", { quantity: cardIds.length, diamonds, reason: `${year}-${day}` });
+    })();
+  } catch (err) {
+    response.status(409).json({ message: err.message });
+    return;
+  }
+
+  response.json({
+    lucka: publicOpenedLucka(stmtLuckaOpen.get(userId, year, day)),
+    diamondsAwarded: diamonds,
+    cards: cardIds.map((id) => cardById.get(id)).filter(Boolean),
+    julkalender: buildJulkalenderResponse(userId),
+    state: buildStateResponse(userId),
+  });
+});
+
+// Admin: per Lucka, how many opened it and what it paid out, so next year's
+// rewards can be tuned. Defaults to the configured year.
+app.get("/api/admin/julkalender", requireAdmin, (request, response) => {
+  const year = Number(request.query.year) || julkalender?.year || null;
+  const years = db.prepare("SELECT DISTINCT year FROM lucka_opens ORDER BY year DESC").all().map((r) => r.year);
+  if (julkalender && !years.includes(julkalender.year)) years.unshift(julkalender.year);
+  const rows = year ? db.prepare("SELECT * FROM lucka_opens WHERE year = ?").all(year) : [];
+  const players = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
+  const luckor = [];
+  for (let day = 1; day <= LUCKA_COUNT; day++) {
+    const mine = rows.filter((r) => r.day === day);
+    const configured = year === julkalender?.year ? luckaRewardByDay.get(day) : null;
+    const reward = configured ?? (mine[0] ? JSON.parse(mine[0].reward) : null);
+    const copiesByRarity = {};
+    let diamonds = 0;
+    for (const r of mine) {
+      diamonds += r.diamonds;
+      for (const id of JSON.parse(r.card_ids)) {
+        const rarity = cardById.get(id)?.rarity ?? "okänd";
+        copiesByRarity[rarity] = (copiesByRarity[rarity] ?? 0) + 1;
+      }
+    }
+    luckor.push({
+      day,
+      date: year ? luckaDate(year, day) : null,
+      reward: reward ? publicLuckaReward(reward) : null,
+      opened: mine.length,
+      claimed: mine.filter((r) => r.claimed_at !== null).length,
+      diamonds,
+      copiesByRarity,
+    });
+  }
+  response.json({
+    year,
+    years,
+    today: year === julkalender?.year ? todaysLuckaDay() : null,
+    players,
+    problems: year === julkalender?.year ? julkalenderProblems(julkalender, { cardById, collectionsMap }) : [],
+    luckor,
+  });
+});
+
 // One row per live Collection: where its pool stands and how it has been topped up.
 function poolSkewRows() {
   const live = livePoolRows();
@@ -3264,6 +3503,7 @@ const DIAMOND_TARGET_PER_ACTIVE_PLAYER = 300;
 const FLOW_SOURCE_BY_TYPE = {
   daily: "daily", streak_bonus: "streak", weekly_goal: "weeklyGoals", achievement: "achievements",
   chest_open: "chestPayouts", event_gift: "eventGifts", admin_grant: "adminGrants", starter_step: "starterRewards", comeback_gift: "comebackGifts",
+  lucka: "julkalender",
 };
 const FLOW_SINK_BY_TYPE = { pack: "packs", chest_buy: "chests", slot_buy: "slots" };
 
@@ -3415,7 +3655,7 @@ app.get("/api/admin/stats", requireAdmin, (request, response) => {
   };
 
   // ── Diamond flow in the window ──
-  const flow = { daily: 0, eventGifts: 0, streakBonus: 0, weeklyGoals: 0, achievements: 0, chestRewards: 0, starterRewards: 0, comebackGifts: 0, packs: 0, chests: 0, slots: 0 };
+  const flow = { daily: 0, eventGifts: 0, streakBonus: 0, weeklyGoals: 0, achievements: 0, chestRewards: 0, starterRewards: 0, comebackGifts: 0, julkalender: 0, packs: 0, chests: 0, slots: 0 };
   for (const e of events) {
     if (e.type === "daily") flow.daily += e.diamonds;
     else if (e.type === "event_gift") flow.eventGifts += e.diamonds;
@@ -3425,6 +3665,7 @@ app.get("/api/admin/stats", requireAdmin, (request, response) => {
     else if (e.type === "chest_open") flow.chestRewards += e.diamonds;
     else if (e.type === "starter_step") flow.starterRewards += e.diamonds;
     else if (e.type === "comeback_gift") flow.comebackGifts += e.diamonds;
+    else if (e.type === "lucka") flow.julkalender += e.diamonds;
     else if (e.type === "pack") flow.packs += e.diamonds;
     else if (e.type === "chest_buy") flow.chests += e.diamonds;
     else if (e.type === "slot_buy") flow.slots += e.diamonds;
@@ -3578,6 +3819,7 @@ app.delete("/api/admin/users/:id", requireAdmin, (request, response) => {
     db.prepare("DELETE FROM comeback_state WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM starter_claims WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM starter_state WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM lucka_opens WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM users WHERE id = ?").run(userId);
   })();
 

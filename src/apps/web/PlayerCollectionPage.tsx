@@ -54,7 +54,7 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
   }, [profile]);
 
   const rarityTally = useMemo(() => {
-    const tally: Record<string, number> = { legendary: 0, epic: 0, rare: 0, common: 0, special: 0 };
+    const tally: Record<string, number> = { legendary: 0, epic: 0, rare: 0, common: 0, special: 0, julkort: 0 };
     for (const card of cards) {
       const n = ownedCounts[card.id] ?? 0;
       if (n > 0) tally[card.rarity] = (tally[card.rarity] ?? 0) + n;
@@ -91,7 +91,7 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
   const progressByCollection = useMemo(
     () =>
       collections.map((c) => {
-        const inCollection = cards.filter((card) => card.collectionId === c.id && card.rarity !== "special");
+        const inCollection = cards.filter((card) => card.collectionId === c.id && card.rarity !== "special" && card.rarity !== "julkort");
         return { id: c.id, label: c.label, owned: inCollection.filter((card) => (ownedCounts[card.id] ?? 0) > 0).length, total: inCollection.length };
       }),
     [ownedCounts],
@@ -179,6 +179,7 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
                       className="w-full h-10 rounded-md border border-hairline bg-surface px-3 text-sm text-text focus:outline-none focus:ring-2 focus:ring-accent/40"
                     >
                       <option value="all">Alla</option>
+                      <option value="julkort">Julkort</option>
                       <option value="special">Special</option>
                       <option value="legendary">Legendary</option>
                       <option value="epic">Epic</option>

@@ -29,11 +29,15 @@ A Copy other players can find and ask for in Trades: by default every Duplicate,
 _Avoid_: Listed, marked, vill byta (in English text)
 
 **Rarity**:
-The tier of a Card: Common, Rare, Epic, Legendary, or Special. Fixed per Card.
+The tier of a Card: Common, Rare, Epic, Legendary, Special, or Julkort. Fixed per Card. Special and Julkort sit outside the Upgrade ladder.
 _Avoid_: Tier, level
 
 **Special card**:
 A Card of Rarity Special, of which only a single Copy exists in the whole game.
+
+**Julkort**:
+A Card of Rarity Julkort that Lucka 24 of the Julkalender gives one Copy of to every player who opens it. There is a new one each year, belonging to that year's Christmas Collection. It can't be traded or given up in an Upgrade, and like a Special card it counts towards neither Collection progress, Achievements nor the Topplista.
+_Avoid_: Christmas card, Special (it is not a Special card)
 
 **Collection**:
 A themed, released set of Cards (e.g. SM 2026) with its own Pack.
@@ -43,7 +47,7 @@ _Avoid_: Set, series, expansion
 Bugg & Rock'n'Roll, the Swedish Dancesport Federation's collective name for Bugg, Boogie Woogie, Lindy Hop, Dubbelbugg and Rock'n'Roll. Every Collection so far is BRR.
 
 **Collection progress**:
-How many of a Collection's Cards a player owns at least one Copy of, counted out of all its Cards except Special cards; a Collection is completed when every non-Special Card is owned.
+How many of a Collection's Cards a player owns at least one Copy of, counted out of all its Cards except Special cards and Julkort; a Collection is completed when every other Card is owned.
 _Avoid_: Completion rate, percentage
 
 **Card pool**:
@@ -83,7 +87,7 @@ The single in-game currency, earned daily and from Achievements and Chests, spen
 _Avoid_: Gems, coins
 
 **Chest**:
-A bought container that becomes collectable after a wait time and then pays out rewards.
+A container that pays out rewards. A bought Chest becomes collectable after a wait time; a Chest from a Lucka opens straight away.
 _Avoid_: Box, crate
 
 **Legacy chest payout table**:
@@ -94,8 +98,16 @@ _Avoid_: Old chests, v1 chests
 A time-limited period tied to a real-world competition, with rewards chosen per Event, such as boosted daily Diamonds, shorter Chest waits, a gift for logging in, or a Top-up.
 _Avoid_: Campaign, promo
 
+**Julkalender**:
+The yearly advent calendar of 24 Luckor, one for each day from 1 to 24 December, open to every player. It is separate from Events and can run alongside them.
+_Avoid_: Advent calendar, Christmas event (in Swedish UI text)
+
+**Lucka**:
+One day's hidden reward in the Julkalender. Its contents stay hidden until it is opened, and it can only be opened on its own day (midnight to midnight, Swedish time). A missed Lucka is gone, but later Luckor can still be opened.
+_Avoid_: Door, day, hatch (in Swedish UI text)
+
 **Achievement**:
-A Collection milestone that a player can claim for a Diamond reward. Every Collection uses the same table (first Rare/Epic/Legendary, every Card of a Rarity, unique-Card counts, Full Collection), with Special cards left out.
+A Collection milestone that a player can claim for a Diamond reward. Every Collection uses the same table (first Rare/Epic/Legendary, every Card of a Rarity, unique-Card counts, Full Collection), with Special cards and Julkort left out.
 
 **Väntar på dig**:
 The strip on Hem of rewards ready to collect (Chests, Achievements, Daily claim and so on). Only rewards belong here: nothing that involves another player, so an Incoming Trade never appears in it.
@@ -121,7 +133,7 @@ A one-off Diamond reward for a player returning after a long absence.
 _Avoid_: Welcome-back bonus
 
 **Topplista**:
-The ranking of players shown to everyone, by points for unique Cards owned across all Collections (Common 1, Rare 5, Epic 10, Legendary 20; Special left out); ties break on unique Legendary, then Epic, then Rare, and players still tied share the rank.
+The ranking of players shown to everyone, by points for unique Cards owned across all Collections (Common 1, Rare 5, Epic 10, Legendary 20; Special and Julkort left out); ties break on unique Legendary, then Epic, then Rare, and players still tied share the rank.
 _Avoid_: Leaderboard (in Swedish UI text)
 
 ### Communication

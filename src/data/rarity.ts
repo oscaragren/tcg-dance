@@ -2,6 +2,7 @@ import type { CardRarity } from "../types/danceCard";
 
 export const rarityLabel: Record<CardRarity, string> = {
   special: "Special",
+  julkort: "Julkort",
   legendary: "Legendary",
   epic: "Epic",
   rare: "Rare",
@@ -15,6 +16,7 @@ export const rarityPip: Record<CardRarity, string> = {
   epic: "▲",
   legendary: "★",
   special: "✦",
+  julkort: "❄",
 };
 
 export const rarityColor = (rarity: CardRarity) => `var(--color-rarity-${rarity})`;

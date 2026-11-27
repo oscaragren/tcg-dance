@@ -7,6 +7,7 @@ import { AdminStatsPanel, UpgradeRow } from "../../components/web/AdminStats";
 import { AdminDiamondFlowPanel, DiamondGrantControl, DiamondHistory } from "../../components/web/AdminDiamondFlow";
 import { AdminMaintenance } from "../../components/web/AdminMaintenance";
 import { AdminEvents } from "../../components/web/AdminEvents";
+import { AdminJulkalender } from "../../components/web/AdminJulkalender";
 import { AdminBanners, PoolSkewView } from "../../components/web/AdminTopUps";
 import { cardById, rarityOrder } from "../../data/cards";
 import {
@@ -391,6 +392,9 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 <TabsTrigger value="events" className="gap-1.5">
                   <CalendarDays className="w-3.5 h-3.5" /> Event
                 </TabsTrigger>
+                <TabsTrigger value="julkalender" className="gap-1.5">
+                  <span aria-hidden>🎄</span> Julkalender
+                </TabsTrigger>
                 <TabsTrigger value="stats" className="gap-1.5">
                   <BarChart3 className="w-3.5 h-3.5" /> Statistik
                 </TabsTrigger>
@@ -752,6 +756,10 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             {/* Card pool */}
             <TabsContent value="events">
               <AdminEvents onChanged={reloadPool} />
+            </TabsContent>
+
+            <TabsContent value="julkalender">
+              <AdminJulkalender />
             </TabsContent>
 
             <TabsContent value="stats">

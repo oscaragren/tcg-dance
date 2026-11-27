@@ -2,9 +2,10 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { ImageWithFallback } from "../shared/figma/ImageWithFallback";
 import { resolveCardDesignUrl } from "../../data/cardDesignUrls";
+import type { CardRarity } from "../../types/danceCard";
 
 interface CardPlaceholderProps {
-  rarity?: "common" | "rare" | "epic" | "legendary" | "special";
+  rarity?: CardRarity;
   size?: "small" | "medium" | "large";
   name?: string;
   danceStyle?: string;
@@ -70,6 +71,7 @@ export function CardPlaceholder({
     epic: "from-rarity-epic to-rarity-epic/60",
     legendary: "from-rarity-legendary to-rarity-legendary/60",
     special: "from-rarity-special to-rarity-epic",
+    julkort: "from-rarity-julkort to-emerald-600",
   };
 
   const sizes = {
@@ -90,6 +92,7 @@ export function CardPlaceholder({
     epic: "shadow-rarity-epic/50",
     legendary: "shadow-rarity-legendary/50",
     special: "shadow-rarity-special/50",
+    julkort: "shadow-rarity-julkort/50",
   };
 
   const rarityCaption = {
@@ -98,6 +101,7 @@ export function CardPlaceholder({
     epic: "text-text",
     legendary: "text-rarity-legendary",
     special: "text-rarity-epic",
+    julkort: "text-rarity-julkort",
   };
 
   const imageUrl = hideDesign ? undefined : resolveCardDesignUrl(designKey);

@@ -18,6 +18,7 @@ const rarityGlow: Record<string, string> = {
   epic: "drop-shadow(0 0 14px rgba(168,85,247,0.8))",
   legendary: "drop-shadow(0 0 18px rgba(251,191,36,0.95))",
   special: "drop-shadow(0 0 20px rgba(217,70,239,1))",
+  julkort: "drop-shadow(0 0 22px rgba(255,95,95,0.95))",
 };
 
 export function ChestRewardModal({ chestLabel, diamondsAwarded, cards, onClose }: ChestRewardModalProps) {

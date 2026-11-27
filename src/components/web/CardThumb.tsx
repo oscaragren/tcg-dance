@@ -35,7 +35,7 @@ export function CardThumb({ card, copies, onSelect, showName = true, className =
 
   const frame = owned ? (
     <div
-      className={`relative aspect-[4/5] w-full overflow-hidden bg-raised ${card.rarity === "special" ? "card-holo" : ""}`}
+      className={`relative aspect-[4/5] w-full overflow-hidden bg-raised ${card.rarity === "special" || card.rarity === "julkort" ? "card-holo" : ""}`}
       style={{ border: `2px solid ${color}`, borderRadius: 10 }}
     >
       {art ? (

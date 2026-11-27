@@ -10,7 +10,7 @@ interface UpgradeRevealModalProps {
 }
 
 const RARITY_LABEL: Record<string, string> = {
-  common: "Common", rare: "Rare", epic: "Epic", legendary: "Legendary", special: "Special",
+  common: "Common", rare: "Rare", epic: "Epic", legendary: "Legendary", special: "Special", julkort: "Julkort",
 };
 
 const rarityTextColor: Record<string, string> = {
@@ -19,6 +19,7 @@ const rarityTextColor: Record<string, string> = {
   epic: "text-text",
   legendary: "text-rarity-legendary",
   special: "text-rarity-epic",
+  julkort: "text-rarity-julkort",
 };
 
 const rarityGlow: Record<string, string> = {
@@ -27,6 +28,7 @@ const rarityGlow: Record<string, string> = {
   epic: "drop-shadow(0 0 18px rgba(168,85,247,0.8))",
   legendary: "drop-shadow(0 0 24px rgba(251,191,36,0.95))",
   special: "drop-shadow(0 0 26px rgba(217,70,239,1))",
+  julkort: "drop-shadow(0 0 22px rgba(255,95,95,0.95))",
 };
 
 export function UpgradeRevealModal({ card, onClose }: UpgradeRevealModalProps) {

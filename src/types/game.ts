@@ -102,6 +102,7 @@ export const upgradeTierTarget: Record<CardRarity, CardRarity | null> = {
   epic: "legendary",
   legendary: null,
   special: null,
+  julkort: null,
 };
 
 /** Cards required to upgrade, keyed by the source rarity being combined. */
@@ -111,6 +112,7 @@ export const upgradeCardsRequired: Record<CardRarity, number | null> = {
   epic: 10,
   legendary: null,
   special: null,
+  julkort: null,
 };
 
 export type UserSearchResult = { id: string; username: string };
@@ -332,3 +334,38 @@ export type StarterResponse = {
 };
 
 export type WaitingResponse = { items: WaitingItem[] };
+
+// ── Julkalender ──
+export type LuckaReward =
+  | { type: "diamonds"; amount: number }
+  | { type: "chest"; chestType: ChestType; label: string }
+  | { type: "pack"; collectionId: string; label: string }
+  | { type: "julkort"; card: DanceCard | null };
+
+export type OpenedLucka = {
+  year: number;
+  day: number;
+  status: "opened";
+  reward: LuckaReward;
+  /** False while a Chest or Pack from the Lucka is still unopened. */
+  claimed: boolean;
+  diamonds: number;
+  cards: DanceCard[];
+};
+
+export type Lucka = OpenedLucka | { year: number; day: number; status: "missed" | "today" | "locked" };
+
+export type JulkalenderResponse = {
+  /** Whether Hem shows the Julkalender button. */
+  visible: boolean;
+  year: number | null;
+  /** Today's Lucka day, or null outside 1–24 December. */
+  today: number | null;
+  todayUnopened: boolean;
+  luckor: Lucka[];
+  /** Opened Luckor with a Chest or Pack still to open (any year). */
+  pending: OpenedLucka[];
+};
+
+export type OpenLuckaResponse = { lucka: OpenedLucka; julkalender: JulkalenderResponse; state: GameState };
+export type ClaimLuckaResponse = OpenLuckaResponse & { diamondsAwarded: number; cards: DanceCard[] };
