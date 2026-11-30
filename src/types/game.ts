@@ -337,7 +337,8 @@ export type WaitingResponse = { items: WaitingItem[] };
 
 // ── Julkalender ──
 export type LuckaReward =
-  | { type: "diamonds"; amount: number }
+  /** missedJulkort: Lucka 24 for a player who missed an earlier Lucka. */
+  | { type: "diamonds"; amount: number; missedJulkort?: true }
   | { type: "chest"; chestType: ChestType; label: string }
   | { type: "pack"; collectionId: string; label: string }
   | { type: "julkort"; card: DanceCard | null };
@@ -364,6 +365,10 @@ export type JulkalenderResponse = {
   /** Today's Lucka day, or null outside 1–24 December. */
   today: number | null;
   todayUnopened: boolean;
+  /** No Lucka before 24 missed, so Lucka 24 still gives the Julkort. */
+  julkortInReach: boolean;
+  /** What Lucka 24 gives instead of the Julkort to a player who missed a Lucka. */
+  missedJulkortDiamonds: number | null;
   luckor: Lucka[];
   /** Opened Luckor with a Chest or Pack still to open (any year). */
   pending: OpenedLucka[];

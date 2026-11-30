@@ -2957,7 +2957,9 @@ app.post("/api/game/events/:id/gift", authed, (request, response) => {
 // ── Julkalender ──────────────────────────────────────────────────────────────
 // 24 Luckor, 1–24 December (GLOSSARY: Julkalender, Lucka). A Lucka opens only on
 // its own Stockholm day; a missed one is gone. Every player gets the same
-// reward from the same Lucka. Diamonds and the Julkort are handed over when the
+// reward from the same Lucka, except Lucka 24: the Julkort goes only to a player
+// who opened every earlier Lucka, anyone else gets its missedDiamonds instead.
+// Diamonds and the Julkort are handed over when the
 // Lucka opens. A Chest or Pack belongs to the player from that moment but is
 // opened by a second tap (no wait, no Chest slot), which may come any time
 // later, even after December. Lucka Chests pay from the current table with no
@@ -2985,7 +2987,9 @@ function publicLuckaReward(reward) {
     return { type: "pack", collectionId: reward.collectionId, label: c?.pack?.label ?? c?.label ?? reward.collectionId };
   }
   if (reward.type === "julkort") return { type: "julkort", card: cardById.get(reward.cardId) ?? null };
-  return { type: "diamonds", amount: reward.amount };
+  return reward.missedJulkort
+    ? { type: "diamonds", amount: reward.amount, missedJulkort: true }
+    : { type: "diamonds", amount: reward.amount };
 }
 
 function publicOpenedLucka(row) {
@@ -3016,12 +3020,16 @@ function buildJulkalenderResponse(userId) {
   }
   // 30 November is a sneak peek: the calendar shows, every Lucka still shut.
   const preview = todayIsoDate === `${year}-11-30`;
+  const julkortReward = luckaRewardByDay.get(LUCKA_COUNT);
   return {
     visible: preview || today !== null || pending.length > 0,
     preview,
     year,
     today,
     todayUnopened: today !== null && !opened.has(today),
+    // Whether this player can still earn the Julkort: no Lucka before 24 missed.
+    julkortInReach: luckor.every((l) => l.day === LUCKA_COUNT || l.status !== "missed"),
+    missedJulkortDiamonds: julkortReward?.type === "julkort" ? julkortReward.missedDiamonds ?? null : null,
     luckor,
     pending,
   };
@@ -3039,13 +3047,17 @@ app.post("/api/game/julkalender/:day/open", authed, (request, response) => {
     response.status(400).json({ message: day < (today ?? LUCKA_COUNT + 1) ? "Den luckan är redan stängd." : "Den luckan går inte att öppna än." });
     return;
   }
-  const reward = luckaRewardByDay.get(day);
-  if (!reward) { response.status(409).json({ message: "Luckan är inte klar än. Försök igen senare i dag." }); return; }
-  if (reward.type === "julkort" && cardById.get(reward.cardId)?.rarity !== "julkort") {
-    response.status(409).json({ message: "Luckan är inte klar än. Försök igen senare i dag." });
-    return;
-  }
   const { year } = julkalender;
+  let reward = luckaRewardByDay.get(day);
+  if (!reward) { response.status(409).json({ message: "Luckan är inte klar än. Försök igen senare i dag." }); return; }
+  if (reward.type === "julkort") {
+    const openedBefore = stmtLuckaOpens.all(userId, year).filter((r) => r.day < day).length;
+    if (openedBefore < day - 1) reward = { type: "diamonds", amount: reward.missedDiamonds, missedJulkort: true };
+    else if (cardById.get(reward.cardId)?.rarity !== "julkort") {
+      response.status(409).json({ message: "Luckan är inte klar än. Försök igen senare i dag." });
+      return;
+    }
+  }
   ensurePlayerState(userId);
   try {
     db.transaction(() => {

@@ -118,6 +118,21 @@ export function JulkalenderPage({ currentUser }: { currentUser: AuthUser | null 
             Första luckan öppnas i natt vid midnatt!
           </p>
         )}
+        {cal?.year != null && (
+          <div className="jul-pop relative mx-auto mt-3 max-w-md rounded-xl border border-[color:var(--color-jul-gold)] bg-surface px-4 py-2.5 text-sm">
+            <p className="font-semibold text-[color:var(--color-jul-gold)]">
+              ❄ Öppna varje lucka för att få ett unikt Julkort på julafton!
+            </p>
+            {cal.julkortInReach ? (
+              <p className="mt-0.5 text-secondary">Bara du som öppnar alla 24 luckor får kortet, så missa ingen dag.</p>
+            ) : (
+              <p className="mt-0.5 text-secondary">
+                Du har missat en lucka, så Julkortet går inte att få i år. På julafton får du
+                {cal.missedJulkortDiamonds ? <> {cal.missedJulkortDiamonds} <DiamondIcon /></> : " diamanter"} i stället.
+              </p>
+            )}
+          </div>
+        )}
       </header>
 
       {error && <p className="relative rounded-lg bg-surface px-3 py-2 text-center text-sm text-danger">{error}</p>}
@@ -282,6 +297,9 @@ function LuckaReveal({ lucka, busy, onClaim, onClose }: { lucka: OpenedLucka; bu
                 rewardShort(reward)
               )}
             </h2>
+            {reward.type === "diamonds" && reward.missedJulkort && (
+              <p className="text-sm text-secondary">Du missade en lucka, så det blev diamanter i stället för Julkortet.</p>
+            )}
             {reward.type !== "diamonds" && !lucka.claimed && (
               <p className="text-sm text-secondary">Den är din. Öppna den nu eller när du vill.</p>
             )}

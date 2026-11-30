@@ -36,7 +36,7 @@ _Avoid_: Tier, level
 A Card of Rarity Special, of which only a single Copy exists in the whole game.
 
 **Julkort**:
-A Card of Rarity Julkort that Lucka 24 of the Julkalender gives one Copy of to every player who opens it. There is a new one each year, belonging to that year's Christmas Collection. It can't be traded or given up in an Upgrade, and like a Special card it counts towards neither Collection progress, Achievements nor the Topplista.
+A Card of Rarity Julkort that Lucka 24 of the Julkalender gives one Copy of to every player who has opened every Lucka; a player who missed one gets Diamonds from Lucka 24 instead. There is a new one each year, belonging to that year's Christmas Collection. It can't be traded or given up in an Upgrade, and like a Special card it counts towards neither Collection progress, Achievements nor the Topplista.
 _Avoid_: Christmas card, Special (it is not a Special card)
 
 **Collection**:

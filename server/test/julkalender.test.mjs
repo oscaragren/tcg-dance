@@ -13,7 +13,7 @@ function luckor() {
   for (let day = 1; day <= 24; day++) list.push({ day, reward: { type: "diamonds", amount: 10 * day } });
   list[1].reward = { type: "chest", chestType: "gold" };
   list[2].reward = { type: "pack", collectionId: "jul" };
-  list[23].reward = { type: "julkort", cardId: "jul-kort" };
+  list[23].reward = { type: "julkort", cardId: "jul-kort", missedDiamonds: 250 };
   return list;
 }
 
@@ -42,6 +42,13 @@ const cal = async (p) => (await t.request("GET", "/api/game/julkalender", { cook
 const open = (p, day) => t.request("POST", `/api/game/julkalender/${day}/open`, { cookie: p.cookie });
 const claim = (p, day) => t.request("POST", `/api/game/julkalender/2026/${day}/claim`, { cookie: p.cookie });
 const diamonds = async (p) => (await t.request("GET", "/api/game/state", { cookie: p.cookie })).body.diamonds;
+// Marks Luckor 1–23 as opened, as if the player had opened one every day.
+function openedEveryEarlierLucka(p, except = []) {
+  const insert = t.db.prepare(
+    "INSERT INTO lucka_opens (year, day, user_id, reward, opened_at, claimed_at) VALUES (2026, ?, ?, '{\"type\":\"diamonds\",\"amount\":1}', ?, ?)",
+  );
+  for (let day = 1; day < 24; day++) if (!except.includes(day)) insert.run(day, p.userId, DEC(day), DEC(day));
+}
 const owned = async (p) => (await t.request("GET", "/api/game/state", { cookie: p.cookie })).body.ownedCardIds;
 
 test("the calendar is hidden before 30 November, a shut sneak peek on the 30th, and open from 1 December", async () => {
@@ -141,10 +148,12 @@ test("a Pack Lucka draws from the Collection's Card pool and counts towards Week
   assert.equal(left, 10 + 5 - 2);
 });
 
-test("Lucka 24 gives every opener a Julkort, which sits outside the Card pool", async () => {
+test("Lucka 24 gives a Julkort to everyone who opened every Lucka, and it sits outside the Card pool", async () => {
   t = await startTestApp({ clock: fakeClock(DEC(24)), catalog: CATALOG });
   const players = [await t.registerPlayer(), await t.registerPlayer(), await t.registerPlayer()];
   for (const p of players) {
+    openedEveryEarlierLucka(p);
+    assert.equal((await cal(p)).julkortInReach, true);
     const res = await open(p, 24);
     assert.equal(res.status, 200);
     assert.equal(res.body.lucka.reward.card.id, "jul-kort");
@@ -157,6 +166,8 @@ test("the Julkort can't be traded or Upgraded and counts towards no progress", a
   t = await startTestApp({ clock: fakeClock(DEC(24)), catalog: CATALOG });
   const a = await t.registerPlayer();
   const b = await t.registerPlayer();
+  openedEveryEarlierLucka(a);
+  openedEveryEarlierLucka(b);
   await open(a, 24);
   await open(b, 24);
   t.db.prepare("INSERT INTO owned_cards (user_id, card_id) VALUES (?, 'jul-kort')").run(a.userId); // a Duplicate
@@ -172,6 +183,29 @@ test("the Julkort can't be traded or Upgraded and counts towards no progress", a
   assert.equal(board.find((e) => e.userId === a.userId).points, 0);
   const progress = (await t.request("GET", "/api/game/collection-progress", { cookie: a.cookie })).body;
   assert.equal(JSON.stringify(progress).includes("julkort"), false);
+});
+
+test("a player who missed a Lucka gets Diamonds from Lucka 24 instead of the Julkort", async () => {
+  const p = await setup(DEC(24));
+  openedEveryEarlierLucka(p, [17]);
+  const c = await cal(p);
+  assert.equal(c.julkortInReach, false);
+  assert.equal(c.missedJulkortDiamonds, 250);
+  const before = await diamonds(p);
+  const res = await open(p, 24);
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.lucka.reward, { type: "diamonds", amount: 250, missedJulkort: true });
+  assert.equal(await diamonds(p), before + 250);
+  assert.equal((await owned(p)).includes("jul-kort"), false);
+  assert.equal((await open(p, 24)).status, 409);
+});
+
+test("the Julkort stays in reach until a Lucka is missed", async () => {
+  const p = await setup(DEC(1));
+  assert.equal((await cal(p)).julkortInReach, true);
+  await open(p, 1);
+  t.clock.set(DEC(3));
+  assert.equal((await cal(p)).julkortInReach, false);
 });
 
 test("the calendar is hidden from 25 December unless something is left to open", async () => {

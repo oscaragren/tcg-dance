@@ -1,6 +1,6 @@
 # The Julkort is its own Rarity, outside the Upgrade ladder
 
-Every player who opens Lucka 24 of the Julkalender gets a Copy of that year's Julkort. The Julkort is given its own Rarity, `julkort`, and is not made Special or Legendary.
+Every player who opens all 24 Luckor of the Julkalender gets a Copy of that year's Julkort on Lucka 24 (a player who missed a Lucka gets Diamonds instead). The Julkort is given its own Rarity, `julkort`, and is not made Special or Legendary.
 
 Special already means "only one Copy exists in the whole game", and that does not fit a Card everyone gets. Legendary would have pulled the Julkort into Upgrades, Achievements, Collection progress, Topplista points and Trades, each needing an exception. The Julkort can't be traded and is only available on one day. If it counted towards anything, players who missed 24 December could never complete that year's Christmas Collection.
 

@@ -7,7 +7,10 @@
 //     luckor: [{ day: 1, reward: { type: "diamonds", amount: 100 } },
 //              { day: 2, reward: { type: "chest", chestType: "bronze" } },
 //              { day: 6, reward: { type: "pack", collectionId: "jul2026" } },
-//              { day: 24, reward: { type: "julkort", cardId: "jul2026-julkort" } }, ...] }
+//              { day: 24, reward: { type: "julkort", cardId: "jul2026-julkort", missedDiamonds: 250 } }, ...] }
+//
+// The Julkort only goes to a player who opened every earlier Lucka; anyone who
+// missed one gets missedDiamonds from Lucka 24 instead.
 
 export const LUCKA_COUNT = 24;
 export const CHEST_REWARD_TYPES = ["bronze", "silver", "gold"];
@@ -58,6 +61,7 @@ export function julkalenderProblems(config, { cardById, collectionsMap }) {
         if (!card) problems.push(`${where}: Julkortet "${reward.cardId}" finns inte.`);
         else if (card.rarity !== "julkort") problems.push(`${where}: "${reward.cardId}" har inte rariteten julkort.`);
         else if (card.collectionId !== config.collectionId) problems.push(`${where}: Julkortet tillhör inte ${config.collectionId}.`);
+        if (!Number.isInteger(reward.missedDiamonds) || reward.missedDiamonds <= 0) problems.push(`${where}: ogiltigt antal diamanter för den som missat en lucka.`);
         break;
       }
       default:
