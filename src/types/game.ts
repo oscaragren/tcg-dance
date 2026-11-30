@@ -358,6 +358,8 @@ export type Lucka = OpenedLucka | { year: number; day: number; status: "missed" 
 export type JulkalenderResponse = {
   /** Whether Hem shows the Julkalender button. */
   visible: boolean;
+  /** 30 November: a sneak peek of the calendar, every Lucka still shut. */
+  preview: boolean;
   year: number | null;
   /** Today's Lucka day, or null outside 1–24 December. */
   today: number | null;

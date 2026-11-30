@@ -113,6 +113,11 @@ export function JulkalenderPage({ currentUser }: { currentUser: AuthUser | null 
         <p className="mt-1 text-sm text-secondary">
           En lucka om dagen fram till julafton. Öppna dagens lucka innan midnatt, annars är den borta.
         </p>
+        {cal?.preview && (
+          <p className="jul-pop mt-3 inline-block rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-[color:var(--color-jul-gold)]">
+            Första luckan öppnas i natt vid midnatt!
+          </p>
+        )}
       </header>
 
       {error && <p className="relative rounded-lg bg-surface px-3 py-2 text-center text-sm text-danger">{error}</p>}

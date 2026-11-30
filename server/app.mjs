@@ -3003,7 +3003,7 @@ function publicOpenedLucka(row) {
 function buildJulkalenderResponse(userId) {
   const pending = stmtPendingLuckor.all(userId).map(publicOpenedLucka);
   const today = todaysLuckaDay();
-  if (!julkalender) return { visible: pending.length > 0, year: null, today: null, todayUnopened: false, luckor: [], pending };
+  if (!julkalender) return { visible: pending.length > 0, preview: false, year: null, today: null, todayUnopened: false, luckor: [], pending };
   const { year } = julkalender;
   const opened = new Map(stmtLuckaOpens.all(userId, year).map((r) => [r.day, r]));
   const todayIsoDate = todayIso();
@@ -3014,8 +3014,11 @@ function buildJulkalenderResponse(userId) {
     const date = luckaDate(year, day);
     luckor.push({ year, day, status: date < todayIsoDate ? "missed" : date === todayIsoDate ? "today" : "locked" });
   }
+  // 30 November is a sneak peek: the calendar shows, every Lucka still shut.
+  const preview = todayIsoDate === `${year}-11-30`;
   return {
-    visible: today !== null || pending.length > 0,
+    visible: preview || today !== null || pending.length > 0,
+    preview,
     year,
     today,
     todayUnopened: today !== null && !opened.has(today),

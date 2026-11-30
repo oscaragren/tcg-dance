@@ -4,7 +4,7 @@ import type { JulkalenderResponse } from "../../types/game";
 import { fetchJulkalender } from "../../utils/gameApi";
 
 /**
- * The Julkalender's way in from Hem. Shown 1–24 December, and afterwards only
+ * The Julkalender's way in from Hem. Shown 1–24 December (30 November as a sneak peek), and afterwards only
  * while the player still has a Chest or Pack from a Lucka to open. The dot
  * means today's Lucka (or a gift from one) is still waiting.
  */
@@ -19,7 +19,9 @@ export function JulkalenderButton({ className = "" }: { className?: string }) {
 
   if (!cal?.visible) return null;
   const waiting = cal.todayUnopened || cal.pending.length > 0;
-  const subtitle = cal.todayUnopened
+  const subtitle = cal.preview
+    ? "Första luckan öppnas i natt!"
+    : cal.todayUnopened
     ? `Lucka ${cal.today} väntar på dig!`
     : cal.pending.length > 0
       ? "Du har en present kvar att öppna"

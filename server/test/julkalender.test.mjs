@@ -44,12 +44,20 @@ const claim = (p, day) => t.request("POST", `/api/game/julkalender/2026/${day}/c
 const diamonds = async (p) => (await t.request("GET", "/api/game/state", { cookie: p.cookie })).body.diamonds;
 const owned = async (p) => (await t.request("GET", "/api/game/state", { cookie: p.cookie })).body.ownedCardIds;
 
-test("the calendar is hidden before 1 December and shown from it", async () => {
-  const p = await setup("2026-11-30T23:30:00+01:00");
+test("the calendar is hidden before 30 November, a shut sneak peek on the 30th, and open from 1 December", async () => {
+  const p = await setup("2026-11-29T23:30:00+01:00");
   assert.equal((await cal(p)).visible, false);
+  t.clock.set("2026-11-30T00:00:00+01:00");
+  const peek = await cal(p);
+  assert.equal(peek.visible, true);
+  assert.equal(peek.preview, true);
+  assert.equal(peek.todayUnopened, false);
+  assert.ok(peek.luckor.every((l) => l.status === "locked" && l.reward === undefined));
+  assert.equal((await open(p, 1)).status, 400);
   t.clock.set("2026-12-01T00:00:00+01:00");
   const c = await cal(p);
   assert.equal(c.visible, true);
+  assert.equal(c.preview, false);
   assert.equal(c.today, 1);
   assert.equal(c.todayUnopened, true);
   assert.deepEqual(c.luckor.slice(0, 3).map((l) => l.status), ["today", "locked", "locked"]);

@@ -99,7 +99,7 @@ A time-limited period tied to a real-world competition, with rewards chosen per 
 _Avoid_: Campaign, promo
 
 **Julkalender**:
-The yearly advent calendar of 24 Luckor, one for each day from 1 to 24 December, open to every player. It is separate from Events and can run alongside them.
+The yearly advent calendar of 24 Luckor, one for each day from 1 to 24 December, open to every player. Players can see it, with every Lucka still shut, from 30 November. It is separate from Events and can run alongside them.
 _Avoid_: Advent calendar, Christmas event (in Swedish UI text)
 
 **Lucka**:
