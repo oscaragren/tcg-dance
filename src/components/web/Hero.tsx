@@ -24,7 +24,7 @@ export function Hero() {
             {collectionName} · {collectionStatus}
           </div>
 
-          <h1 className="text-5xl md:text-7xl font-bold mb-6 text-text font-display">
+          <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold mb-6 text-text font-display text-balance">
             Samla dina favoritdansare.
           </h1>
 
@@ -56,7 +56,7 @@ export function Hero() {
             </div>
             <div className="flex flex-col items-center gap-1">
               <div className="text-3xl font-bold text-text">150</div>
-              <div className="text-xs text-secondary uppercase tracking-wide">Gratis <DiamondIcon />/dag</div>
+              <div className="whitespace-nowrap text-xs text-secondary uppercase tracking-wide">Gratis <DiamondIcon />/dag</div>
             </div>
           </div>
         </div>

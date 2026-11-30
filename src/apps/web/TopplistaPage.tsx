@@ -67,16 +67,16 @@ export function TopplistaPage({ currentUser }: TopplistaPageProps) {
                     {MEDALS[entry.rank] ?? entry.rank}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate ${isMe ? "font-semibold" : ""}`}>
-                      {entry.username}
-                      {isMe && <span className="ml-2 text-xs text-secondary">(du)</span>}
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span className={`truncate ${isMe ? "font-semibold" : ""}`}>{entry.username}</span>
+                      {isMe && <span className="shrink-0 text-xs text-secondary">(du)</span>}
                     </span>
-                    <span className="text-[11px] text-tertiary">
+                    <span className="block text-[11px] leading-snug text-tertiary">
                       {entry.total} unika kort · {entry.legendary} legendary · {entry.epic} epic · {entry.rare} rare
                     </span>
                   </span>
                   <span className="shrink-0 font-display text-lg font-bold tabular-nums">
-                    {entry.points} <span className="text-xs font-normal text-secondary">p</span>
+                    {entry.points.toLocaleString("sv-SE")} <span className="text-xs font-normal text-secondary">p</span>
                   </span>
                 </Link>
               </li>

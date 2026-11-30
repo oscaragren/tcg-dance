@@ -73,7 +73,7 @@ export function ButikPage({ currentUser }: ButikPageProps) {
 
   if (!currentUser) {
     return (
-      <main className="py-16 bg-raised min-h-[calc(100vh-72px)]">
+      <main className="py-16 bg-background min-h-[calc(100vh-72px)]">
         <div className="container mx-auto px-6">
           <div className="max-w-3xl mx-auto text-center bg-surface border rounded-xl p-10">
             <h1 className="text-3xl md:text-4xl font-bold mb-4">Butik</h1>
@@ -112,7 +112,7 @@ export function ButikPage({ currentUser }: ButikPageProps) {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-3xl font-bold text-diamonds">
-                  {isLoadingState ? "–" : diamonds}
+                  {isLoadingState ? "–" : diamonds.toLocaleString("sv-SE")}
                 </span>
                 <span className="text-diamonds"><DiamondIcon /></span>
               </div>
@@ -227,10 +227,10 @@ function PackCard({ collection, diamonds, soldOut, purchasable, releaseLabel, is
                 onClick={() => onBuy(qty)}
                 disabled={!canAfford || disabled}
                 variant={canAfford ? "default" : "outline"}
-                className={`h-auto flex-col py-2 ${canAfford ? "bg-accent text-accent-on hover:bg-accent/90" : ""}`}
+                className={`h-auto flex-col px-1 py-2 ${canAfford ? "bg-accent text-accent-on hover:bg-accent/90" : ""}`}
               >
                 <span className="font-semibold">{isBuying ? "..." : `Köp ${qty}`}</span>
-                {!soldOut && <span className="text-[11px] opacity-80">{totalCost} <DiamondIcon /></span>}
+                {!soldOut && <span className="text-[11px] opacity-80">{totalCost.toLocaleString("sv-SE")} <DiamondIcon /></span>}
               </Button>
             );
           })}

@@ -51,7 +51,7 @@ export function CompleteProfilePage({ currentUser, onComplete, onLogout }: Compl
   }
 
   return (
-    <main className="min-h-screen bg-raised py-16">
+    <main className="min-h-screen bg-background py-16">
       <div className="container mx-auto px-6">
         <div className="mx-auto max-w-md">
           <Card>

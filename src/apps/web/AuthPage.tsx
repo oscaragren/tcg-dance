@@ -93,7 +93,7 @@ export function AuthPage({ onLogin }: AuthPageProps) {
   // ── Forgot password view ──────────────────────────────────────────────────────
   if (showForgot) {
     return (
-      <main className="min-h-[calc(100vh-72px)] bg-raised py-16">
+      <main className="min-h-[calc(100vh-72px)] bg-background py-16">
         <div className="container mx-auto px-6">
           <div className="mx-auto max-w-md">
             <Card>
@@ -148,7 +148,7 @@ export function AuthPage({ onLogin }: AuthPageProps) {
 
   // ── Login / Register view ─────────────────────────────────────────────────────
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-raised py-16">
+    <main className="min-h-[calc(100vh-72px)] bg-background py-16">
       <div className="container mx-auto px-6">
         <div className="mx-auto max-w-md">
           <Card>

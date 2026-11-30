@@ -1,6 +1,6 @@
 export function PrivacyPage() {
   return (
-    <main className="py-16 bg-raised min-h-[calc(100vh-72px)]">
+    <main className="py-16 bg-background min-h-[calc(100vh-72px)]">
       <div className="container mx-auto px-6">
         <div className="max-w-3xl mx-auto bg-surface rounded-2xl border p-8 md:p-12 prose prose-gray max-w-none">
 

@@ -99,7 +99,7 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
 
   if (!currentUser) {
     return (
-      <main className="py-16 bg-raised min-h-[calc(100vh-72px)]">
+      <main className="py-16 bg-background min-h-[calc(100vh-72px)]">
         <div className="container mx-auto px-6">
           <div className="max-w-3xl mx-auto text-center bg-surface border rounded-xl p-10">
             <h1 className="text-3xl md:text-4xl font-bold mb-4">Spelarens samling</h1>
@@ -114,8 +114,8 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
   const forTradeTotal = Object.values(forTradeCounts).reduce((s, n) => s + n, 0);
 
   return (
-    <main className="py-16 bg-raised min-h-[calc(100vh-72px)]">
-      <div className="container mx-auto px-6">
+    <main className="py-16 bg-background min-h-[calc(100vh-72px)]">
+      <div className="container mx-auto px-4 sm:px-6">
         <div className="max-w-6xl mx-auto">
 
           <Link to="/topplista" className="text-sm text-secondary hover:text-text transition-colors">
@@ -200,14 +200,14 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
               </div>
 
               <Tabs value={activeCollectionId} onValueChange={setActiveCollectionId} className="mb-4">
-                <TabsList>
+                <TabsList className="max-w-full justify-start overflow-x-auto">
                   {collections.map((c) => (
-                    <TabsTrigger key={c.id} value={c.id} className="gap-1.5">
+                    <TabsTrigger key={c.id} value={c.id} className="shrink-0 gap-1.5">
                       {c.label}
                       <span className="text-xs text-tertiary">{uniqueOwnedByCollection[c.id] ?? 0}</span>
                     </TabsTrigger>
                   ))}
-                  <TabsTrigger value="all">Alla</TabsTrigger>
+                  <TabsTrigger value="all" className="shrink-0">Alla</TabsTrigger>
                 </TabsList>
               </Tabs>
 
@@ -216,7 +216,7 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
                   Inga kort i den här kategorin.
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                   {visibleCards.map((card) => {
                     const count = ownedCounts[card.id] ?? 0;
                     const tradeQty = forTradeCounts[card.id] ?? 0;

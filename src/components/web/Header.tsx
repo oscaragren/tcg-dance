@@ -34,7 +34,7 @@ const TABS: Tab[] = [
 export function Wordmark({ className = "" }: { className?: string }) {
   return (
     <span
-      className={`font-sign whitespace-nowrap leading-none text-text text-2xl ${className}`}
+      className={`font-sign whitespace-nowrap leading-none text-text ${className || "text-2xl"}`}
       style={{ textShadow: "0 0 6px var(--color-accent), 0 0 18px color-mix(in srgb, var(--color-accent) 55%, transparent)" }}
     >
       Peppelinos Bar
@@ -42,16 +42,24 @@ export function Wordmark({ className = "" }: { className?: string }) {
   );
 }
 
+const COMPACT = new Intl.NumberFormat("sv-SE", { notation: "compact", maximumFractionDigits: 1 });
+
 /** Diamond balance, shown in the top bar. */
 function DiamondBalance({ diamonds }: { diamonds: number | null }) {
   return (
     <span
-      className="inline-flex min-h-11 items-center gap-1.5 px-2 font-bold tabular-nums text-diamonds"
-      title="Dina diamanter"
+      className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-1 font-bold tabular-nums text-diamonds sm:px-2"
+      title={diamonds === null ? "Dina diamanter" : `${diamonds.toLocaleString("sv-SE")} diamanter`}
       aria-label={diamonds === null ? "Dina diamanter laddas" : `${diamonds} diamanter`}
     >
       <DiamondIcon size={20} />
-      {diamonds === null ? "–" : diamonds.toLocaleString("sv-SE")}
+      {diamonds === null ? "–" : (
+        <>
+          {/* Phones: big balances shortened ("1,2 mn") so the top bar never spills sideways. */}
+          <span className="sm:hidden">{diamonds >= 100_000 ? COMPACT.format(diamonds) : diamonds.toLocaleString("sv-SE")}</span>
+          <span className="hidden sm:inline">{diamonds.toLocaleString("sv-SE")}</span>
+        </>
+      )}
     </span>
   );
 }
@@ -148,10 +156,10 @@ function ProfileMenu({ username, onLogout }: { username: string; onLogout: () =>
 export function Header({ username, onLogout, pendingTradeCount = 0, diamonds = null, hasReadyChest = false }: HeaderProps) {
   return (
     <header className="sticky top-0 z-50 border-b bg-background/90 backdrop-blur-sm">
-      <div className="container mx-auto flex min-h-14 items-center justify-between gap-4 px-4 lg:px-6">
-        <div className="flex items-center gap-8">
+      <div className="container mx-auto flex min-h-14 items-center justify-between gap-2 px-4 sm:gap-4 lg:px-6">
+        <div className="flex min-w-0 items-center gap-8">
           <Link to="/" className="flex min-h-11 items-center" aria-label="Peppelinos Bar, till startsidan">
-            <Wordmark />
+            <Wordmark className="text-lg min-[360px]:text-[1.375rem] sm:text-2xl" />
           </Link>
 
           {username && (
@@ -176,7 +184,7 @@ export function Header({ username, onLogout, pendingTradeCount = 0, diamonds = n
         </div>
 
         {username ? (
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center sm:gap-1">
             <DiamondBalance diamonds={diamonds} />
             <AnnouncementsMenu />
             <ProfileMenu username={username} onLogout={onLogout} />

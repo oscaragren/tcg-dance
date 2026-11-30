@@ -201,7 +201,7 @@ export function NewTradePage({ currentUser }: NewTradePageProps) {
 
   if (!currentUser) {
     return (
-      <main className="py-16 bg-raised min-h-[calc(100vh-72px)]">
+      <main className="py-16 bg-background min-h-[calc(100vh-72px)]">
         <div className="container mx-auto px-6">
           <div className="max-w-3xl mx-auto text-center bg-surface border rounded-xl p-10">
             <h1 className="text-3xl font-bold mb-4">Nytt byte</h1>
@@ -226,7 +226,7 @@ export function NewTradePage({ currentUser }: NewTradePageProps) {
   };
 
   return (
-    <main className="bg-raised min-h-[calc(100vh-72px)] pt-8">
+    <main className="bg-background min-h-[calc(100vh-72px)] pt-8">
       <div className="container mx-auto px-4">
         <div className="max-w-3xl lg:max-w-[1400px] mx-auto space-y-6 pb-8">
           <div>

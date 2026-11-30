@@ -140,8 +140,8 @@ export function ChestsSection({ diamonds, onState }: ChestsSectionProps) {
                 key={tile.key}
                 className="flex aspect-square flex-col items-center justify-center rounded-xl border-2 border-dashed border-hairline-strong p-2 text-center text-xs text-tertiary"
               >
-                {tile.label}
-                <span>Tom plats</span>
+                <span className="font-medium text-secondary">{tile.label}</span>
+                <span>Tom</span>
               </div>
             );
           }
@@ -195,13 +195,13 @@ export function ChestsSection({ diamonds, onState }: ChestsSectionProps) {
                 disabled={!enabled || busyId !== null}
                 onClick={() => void handleBuyChest(chest.id, chest.label)}
                 variant={enabled ? "default" : "outline"}
-                className={`h-10 shrink-0 ${enabled ? "bg-accent text-accent-on hover:bg-accent/90" : ""}`}
+                className={`h-10 min-w-[5.5rem] shrink-0 tabular-nums ${enabled ? "bg-accent text-accent-on hover:bg-accent/90" : ""}`}
               >
                 {busyId === `chest:${chest.id}`
                   ? "Köper..."
                   : !hasRoom
                     ? "Ingen plats"
-                    : <>{chest.price} <DiamondIcon /></>}
+                    : <>{chest.price.toLocaleString("sv-SE")} <DiamondIcon /></>}
               </Button>
             </div>
           );
@@ -240,13 +240,11 @@ function SlotPurchase({ slot, canAfford, isBusy, disabled, onBuy }: {
   onBuy: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border bg-surface p-3">
-      <div className="flex items-center gap-2">
-        <span className="text-xl" aria-hidden>{CHEST_EMOJI[slot.type] ?? "🎁"}</span>
-        <div className="min-w-0">
-          <div className="truncate text-sm font-medium">{capitalize(slot.slotLabel)}</div>
-          <div className="text-[11px] text-secondary">{slot.price.toLocaleString("sv-SE")} <DiamondIcon /></div>
-        </div>
+    <div className="flex min-w-0 flex-col items-center gap-2 rounded-lg border bg-surface p-2 text-center sm:p-3">
+      <span className="text-xl" aria-hidden>{CHEST_EMOJI[slot.type] ?? "🎁"}</span>
+      <div className="w-full min-w-0">
+        <div className="truncate text-sm font-medium">{capitalize(slot.slotLabel)}</div>
+        <div className="whitespace-nowrap text-[11px] tabular-nums text-secondary">{slot.price.toLocaleString("sv-SE")} <DiamondIcon /></div>
       </div>
       {slot.owned ? (
         <div className="mt-auto text-xs font-medium text-success">✓ Köpt</div>
@@ -256,7 +254,7 @@ function SlotPurchase({ slot, canAfford, isBusy, disabled, onBuy }: {
           disabled={disabled || !canAfford}
           onClick={onBuy}
           variant={canAfford ? "default" : "outline"}
-          className={`mt-auto ${canAfford ? "bg-diamonds text-accent-on hover:bg-diamonds" : ""}`}
+          className={`mt-auto w-full px-2 text-xs ${canAfford ? "bg-diamonds text-accent-on hover:bg-diamonds" : ""}`}
         >
           {isBusy ? "Köper..." : canAfford ? "Köp plats" : "För få"}
         </Button>

@@ -41,11 +41,11 @@ export function HemDesktop(p: HemDesktopProps) {
   const top5 = p.leaderboard.slice(0, 5);
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-5">
-      <header className="flex items-baseline justify-between">
-        <h1 className="font-display text-2xl font-bold">Hej, {p.username}!</h1>
-        <span className="flex items-center gap-1.5 text-lg font-bold text-diamonds">
+      <header className="flex items-baseline justify-between gap-4">
+        <h1 className="min-w-0 break-words font-display text-2xl font-bold">Hej, {p.username}!</h1>
+        <span className="flex shrink-0 items-center gap-1.5 text-lg font-bold tabular-nums text-diamonds">
           <IncomingTradePill count={p.pendingTradeCount} />
-          {p.gameState ? p.gameState.diamonds : "–"} <DiamondIcon />
+          {p.gameState ? p.gameState.diamonds.toLocaleString("sv-SE") : "–"} <DiamondIcon />
         </span>
       </header>
 

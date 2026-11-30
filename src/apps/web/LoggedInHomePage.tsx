@@ -176,11 +176,11 @@ export function LoggedInHomePage({ username, userEmail, pendingTradeCount }: Log
     <main className="mx-auto flex max-w-md flex-col gap-3 py-3">
       {overlays}
 
-      <header className="flex items-baseline justify-between px-4">
-        <h1 className="font-display text-xl font-bold">Hej, {username}!</h1>
-        <span className="flex items-center gap-1.5 text-lg font-bold text-diamonds">
+      <header className="flex items-baseline justify-between gap-3 px-4">
+        <h1 className="min-w-0 break-words font-display text-xl font-bold">Hej, {username}!</h1>
+        <span className="flex shrink-0 items-center gap-1.5 text-lg font-bold tabular-nums text-diamonds">
           <IncomingTradePill count={pendingTradeCount} />
-          {gameState ? gameState.diamonds : "–"} <DiamondIcon />
+          {gameState ? gameState.diamonds.toLocaleString("sv-SE") : "–"} <DiamondIcon />
         </span>
       </header>
 

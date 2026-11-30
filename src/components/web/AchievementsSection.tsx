@@ -44,7 +44,7 @@ export function AchievementsSection({ collectionId }: AchievementsSectionProps) 
       <ul className="flex flex-wrap gap-2">
         {milestones.map((a) => {
           const base = "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm";
-          const reward = <span className="inline-flex items-center gap-1 text-xs font-semibold text-diamonds">+{a.reward} <DiamondIcon /></span>;
+          const reward = <span className="inline-flex items-center gap-1 text-xs font-bold">+{a.reward} <DiamondIcon /></span>;
           return (
             <li key={a.id}>
               {a.claimed ? (

@@ -35,7 +35,7 @@ export function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <main className="min-h-[calc(100vh-72px)] bg-raised py-16">
+      <main className="min-h-[calc(100vh-72px)] bg-background py-16">
         <div className="container mx-auto px-6">
           <div className="mx-auto max-w-md text-center bg-surface border rounded-xl p-10">
             <p className="text-text mb-4">Ogiltig återställningslänk.</p>
@@ -47,7 +47,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-raised py-16">
+    <main className="min-h-[calc(100vh-72px)] bg-background py-16">
       <div className="container mx-auto px-6">
         <div className="mx-auto max-w-md">
           <Card>

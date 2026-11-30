@@ -75,7 +75,7 @@ export function TradePage({ currentUser }: TradePageProps) {
 
   if (!currentUser) {
     return (
-      <main className="py-16 bg-raised min-h-[calc(100vh-72px)]">
+      <main className="py-16 bg-background min-h-[calc(100vh-72px)]">
         <div className="container mx-auto px-6">
           <div className="max-w-3xl mx-auto text-center bg-surface border rounded-xl p-10">
             <h1 className="text-3xl md:text-4xl font-bold mb-4">Byte</h1>
@@ -93,7 +93,7 @@ export function TradePage({ currentUser }: TradePageProps) {
   const history  = trades.filter((t) => t.status !== "pending");
 
   return (
-    <main className="py-16 bg-raised min-h-[calc(100vh-72px)]">
+    <main className="py-16 bg-background min-h-[calc(100vh-72px)]">
       <div className="container mx-auto px-6">
         <div className="max-w-4xl lg:max-w-6xl mx-auto space-y-8">
 
@@ -110,7 +110,7 @@ export function TradePage({ currentUser }: TradePageProps) {
             </div>
           </div>
 
-          <div className="flex gap-1 border-b">
+          <div className="flex gap-1 overflow-x-auto border-b">
             {([
               ["matchningar", "Matchningar"],
               ["mina", `Mina byten${incoming.length ? ` (${incoming.length})` : ""}`],
@@ -119,7 +119,7 @@ export function TradePage({ currentUser }: TradePageProps) {
               <button
                 key={id}
                 onClick={() => setSection(id)}
-                className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                className={`shrink-0 whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 sm:px-4 -mb-px transition-colors ${
                   section === id ? "border-accent text-text" : "border-transparent text-secondary hover:text-text"
                 }`}
               >

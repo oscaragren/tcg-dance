@@ -18,7 +18,7 @@ export function CollectionScoreboard({ progress }: { progress: CollectionProgres
             <span className={`absolute inset-x-0 top-0 h-[3px] ${bar}`} aria-hidden />
             <p className="font-display text-xl leading-none tabular-nums">{c?.owned ?? 0}</p>
             <p className="mt-0.5 text-xs tabular-nums text-secondary">av {c?.total ?? 0}</p>
-            <p className="mt-1 text-[11px] font-bold uppercase tracking-wider text-tertiary">{label}</p>
+            <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-wide text-tertiary">{label}</p>
           </li>
         );
       })}

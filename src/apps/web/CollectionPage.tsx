@@ -154,7 +154,7 @@ export function CollectionPage({ userEmail }: { userEmail: string | null }) {
 
   if (!userEmail) {
     return (
-      <main className="py-16 bg-raised min-h-[calc(100vh-72px)]">
+      <main className="py-16 bg-background min-h-[calc(100vh-72px)]">
         <div className="container mx-auto px-6">
           <div className="max-w-3xl mx-auto text-center bg-surface border rounded-xl p-10">
             <h1 className="text-3xl md:text-4xl font-bold mb-4">Din samling</h1>
@@ -181,7 +181,7 @@ export function CollectionPage({ userEmail }: { userEmail: string | null }) {
   }
 
   return (
-    <main className="bg-raised min-h-[calc(100vh-72px)] pb-16">
+    <main className="bg-background min-h-[calc(100vh-72px)] pb-16">
       {/* Sticky header: Collection, overall progress, view tabs, search. */}
       <div className="sticky top-14 z-40 border-b lg:hidden bg-background/95 backdrop-blur-sm">
         <div className="container mx-auto max-w-6xl space-y-2 px-4 py-3">
@@ -306,20 +306,17 @@ export function CollectionPage({ userEmail }: { userEmail: string | null }) {
         {error && <p className="text-sm text-danger">{error}</p>}
 
         {/* Scoreboard: cream Totalt cell, one cell per Rarity, no Special. */}
-        <div className="grid grid-cols-5 gap-2 lg:hidden" aria-label="Poängtavla">
-          <div className="rounded-lg bg-text p-2 text-center text-accent-on">
-            <div className="text-[10px] font-semibold uppercase tracking-wider">Totalt</div>
-            <div className="font-display text-lg font-bold tabular-nums">{total ? `${total.owned}/${total.total}` : "–"}</div>
+        <div className="grid grid-cols-5 gap-1.5 lg:hidden" aria-label="Poängtavla">
+          <div className="min-w-0 rounded-lg bg-text px-1 py-2 text-center text-accent-on">
+            <div className="truncate text-[10px] font-semibold">Totalt</div>
+            <ScoreCount count={total} />
           </div>
-          {SECTION_RARITIES.map((r) => {
-            const c = progress?.byRarity[r];
-            return (
-              <div key={r} className="rounded-lg bg-surface p-2 text-center" style={{ borderTop: `2px solid ${rarityColor(r)}` }}>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-secondary">{rarityLabel[r]}</div>
-                <div className="font-display text-lg font-bold tabular-nums">{c ? `${c.owned}/${c.total}` : "–"}</div>
-              </div>
-            );
-          })}
+          {SECTION_RARITIES.map((r) => (
+            <div key={r} className="min-w-0 rounded-lg bg-surface px-1 py-2 text-center" style={{ borderTop: `2px solid ${rarityColor(r)}` }}>
+              <div className="truncate text-[10px] font-semibold text-secondary">{rarityLabel[r]}</div>
+              <ScoreCount count={progress?.byRarity[r]} />
+            </div>
+          ))}
         </div>
 
         {shelf.length > 0 && (
@@ -428,5 +425,16 @@ export function CollectionPage({ userEmail }: { userEmail: string | null }) {
         />
       )}
     </main>
+  );
+}
+
+/** "owned/total" for a Poängtavla cell: the owned count large, the total small, so three-digit Collections still fit on a phone. */
+function ScoreCount({ count }: { count: { owned: number; total: number } | null | undefined }) {
+  if (!count) return <div className="font-display text-base font-bold">–</div>;
+  return (
+    <div className="whitespace-nowrap tabular-nums leading-tight">
+      <span className="font-display text-base font-bold">{count.owned}</span>
+      <span className="text-[10px] opacity-70">/{count.total}</span>
+    </div>
   );
 }
