@@ -2214,17 +2214,22 @@ function rollDiamonds({ min, max, step }) {
 
 // Draw a random card of a given rarity out of the shared pool and remove that
 // copy, so cards won from chests really do leave circulation. Returns null when
-// the pool has none of that rarity left.
+// the pool has none of that rarity left. Only Collections whose Pack is on sale
+// take part, so a Collection added ahead of its release stays out of Chests.
 const stmtCountAnyOfRarity = db.prepare(
-  "SELECT COUNT(*) AS n FROM card_pool WHERE rarity = ? AND copies_remaining > 0",
+  `SELECT COUNT(*) AS n FROM card_pool
+   WHERE rarity = ? AND copies_remaining > 0 AND collection_id IN (SELECT value FROM json_each(?))`,
 );
 const stmtNthAnyOfRarity = db.prepare(
-  "SELECT card_id FROM card_pool WHERE rarity = ? AND copies_remaining > 0 ORDER BY card_id LIMIT 1 OFFSET ?",
+  `SELECT card_id FROM card_pool
+   WHERE rarity = ? AND copies_remaining > 0 AND collection_id IN (SELECT value FROM json_each(?))
+   ORDER BY card_id LIMIT 1 OFFSET ?`,
 );
 const drawCardOfRarityTx = db.transaction((rarity) => {
-  const { n } = stmtCountAnyOfRarity.get(rarity);
+  const onSale = JSON.stringify(collections.filter((c) => isPackOnSale(c.pack)).map((c) => c.id));
+  const { n } = stmtCountAnyOfRarity.get(rarity, onSale);
   if (n === 0) return null;
-  const row = stmtNthAnyOfRarity.get(rarity, Math.min(n - 1, Math.floor(random() * n)));
+  const row = stmtNthAnyOfRarity.get(rarity, onSale, Math.min(n - 1, Math.floor(random() * n)));
   stmtDecrementCard.run(row.card_id);
   return row.card_id;
 });

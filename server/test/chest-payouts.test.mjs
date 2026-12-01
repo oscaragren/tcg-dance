@@ -67,3 +67,34 @@ test("the Chest list shows the current payout range, prices and waits unchanged"
     ["bronze", 5, 1, 10, 20], ["silver", 15, 5, 30, 50], ["gold", 25, 12, 50, 100],
   ]);
 });
+
+test("a Chest only gives Cards from Collections whose Pack is on sale", async () => {
+  const { TEST_CATALOG } = await import("./harness.mjs");
+  clock = fakeClock("2026-12-01T14:00:00+01:00");
+  t = await startTestApp({
+    clock,
+    random: seededRandom([0]), // every card roll hits and picks the first Card by id
+    catalog: {
+      ...TEST_CATALOG,
+      // "a-jul" sorts before c1, so it would be the pick if its Collection were allowed.
+      cards: [...TEST_CATALOG.cards, { id: "a-jul", collectionId: "jul", rarity: "common", name: "Jul" }],
+      collections: [
+        ...TEST_CATALOG.collections,
+        { id: "jul", label: "Jul", pack: { label: "J", cardCount: 1, price: 200, releaseAt: "2026-12-01T15:00:00+01:00" } },
+      ],
+    },
+  });
+  player = await t.registerPlayer();
+  const openReadyChest = async (id) => {
+    const now = new Date(clock.now()).toISOString();
+    t.db.prepare("INSERT INTO chests (id, user_id, type, bought_at, ready_at) VALUES (?, ?, 'bronze', ?, ?)")
+      .run(id, player.userId, now, now);
+    const res = await t.request("POST", `/api/game/chests/${id}/collect`, { cookie: player.cookie });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    return res.body.cards.map((c) => c.id);
+  };
+
+  assert.deepEqual(await openReadyChest("before"), ["c1", "r1"]);
+  clock.set("2026-12-01T15:00:00+01:00");
+  assert.deepEqual(await openReadyChest("after"), ["a-jul", "r1"]);
+});

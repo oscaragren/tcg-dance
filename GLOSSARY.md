@@ -87,7 +87,7 @@ The single in-game currency, earned daily and from Achievements and Chests, spen
 _Avoid_: Gems, coins
 
 **Chest**:
-A container that pays out rewards. A bought Chest becomes collectable after a wait time; a Chest from a Lucka opens straight away.
+A container that pays out rewards. A bought Chest becomes collectable after a wait time; a Chest from a Lucka opens straight away. Its Cards only come from Collections whose Pack is on sale.
 _Avoid_: Box, crate
 
 **Legacy chest payout table**:
