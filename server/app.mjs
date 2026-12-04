@@ -466,7 +466,7 @@ function requireNotBanned(request, response, next) {
 const reservations = createReservations({ db, clock, logEvent: logGameEvent });
 
 // Expiry is applied whenever someone uses the game (see settleExpiredTrades).
-function settleExpiredTradesOnUse(_request, _response, next) { settleExpiredTrades(); next(); }
+function settleExpiredTradesOnUse(_request, _response, next) { settleExpired(); next(); }
 
 const authed = [requireAuth, requireCompleteProfile, requireNotBanned, settleExpiredTradesOnUse];
 
@@ -812,6 +812,9 @@ function reservationLabel(userId, r) {
 const duells = createDuells({ db, clock, random, reservations, ensurePlayerState });
 const duelligan = createDuelligan({ db, clock });
 registerDuellRoutes(app, { authed, duells, duelligan });
+
+// Everything with a deadline: Trades (7 days) and Duells (24 h per round, 48 h per Utmaning).
+function settleExpired() { settleExpiredTrades(); duells.settleExpired(); }
 
 // Reserverade diamanter: every open reservation and what it is for.
 app.get("/api/game/reserved-diamonds", authed, (request, response) => {
@@ -4287,7 +4290,7 @@ function startBackgroundJobs() {
     setInterval(() => applyEventChestCaps(), 60 * 1000).unref(),
     setInterval(() => { try { startDueEvents(); } catch (err) { console.error(err); } }, 60 * 1000).unref(),
     setInterval(settleWeeklyGoals, 60 * 1000).unref(),
-    setInterval(() => { try { settleExpiredTrades(); } catch (err) { console.error(err); } }, 60 * 1000).unref(),
+    setInterval(() => { try { settleExpired(); } catch (err) { console.error(err); } }, 60 * 1000).unref(),
     setInterval(clearOldTradeHistory, TRADE_CLEANUP_INTERVAL_MS).unref(),
   ];
   return () => timers.forEach(clearInterval);
@@ -4317,5 +4320,5 @@ function runRelaunchMigrationNow(options) {
   }, options);
 }
 
-return { app, startBackgroundJobs, runRelaunchMigration: runRelaunchMigrationNow, sweep: settleExpiredTrades, holdPendingTrades };
+return { app, startBackgroundJobs, runRelaunchMigration: runRelaunchMigrationNow, sweep: settleExpired, holdPendingTrades };
 }

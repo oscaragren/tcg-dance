@@ -16,8 +16,8 @@
 import crypto from "node:crypto";
 import { InsufficientDiamonds, DUELL_SOURCE } from "../reservations.mjs";
 import {
-  MAX_DUELLS_IN_PROGRESS, MIN_INSATS, ROUNDS, SPELKORT,
-  isSpelkort, outcome, roundWinner, score, shufflePoangkort,
+  CHALLENGE_MS, MAX_DUELLS_IN_PROGRESS, MIN_INSATS, ROUNDS, SPELKORT,
+  deadlineResult, isSpelkort, outcome, roundDeadline, roundWinner, score, shufflePoangkort,
 } from "./rules.mjs";
 
 export class DuellError extends Error {
@@ -191,6 +191,37 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     reservations.transfer(DUELL_SOURCE, id, winnerId, "duell_diamonds", loserId);
   }
 
+  // ── Deadlines ──────────────────────────────────────────────────────────────
+
+  const staleChallenges = db.prepare("SELECT id FROM duells WHERE status = 'pending' AND created_at <= ?");
+  const activeRounds = db.prepare(
+    `SELECT d.id, r.started_at, r.challenger_spelkort, r.opponent_spelkort FROM duells d
+     JOIN duell_rounds r ON r.duell_id = d.id AND r.round_no = (SELECT MAX(round_no) FROM duell_rounds WHERE duell_id = d.id)
+     WHERE d.status = 'active'`,
+  );
+
+  /**
+   * Applies every elapsed deadline: unanswered Utmaningar expire (Insats back),
+   * and a round not played in time ends the Duell (forfeit, or a draw when
+   * both missed). Runs whenever someone uses the game and on the sweep.
+   */
+  function settleExpired() {
+    const now = clock.now();
+    const stale = staleChallenges.all(new Date(now - CHALLENGE_MS).toISOString());
+    const late = activeRounds.all().map((r) => ({
+      id: r.id,
+      result: deadlineResult(
+        { challengerPlayed: r.challenger_spelkort !== null, opponentPlayed: r.opponent_spelkort !== null },
+        Date.parse(r.started_at), now,
+      ),
+    })).filter((r) => r.result);
+    if (stale.length === 0 && late.length === 0) return;
+    inTransaction(() => {
+      for (const { id } of stale) closeChallenge(id, "expired");
+      for (const { id, result } of late) finishDuell(id, result);
+    });
+  }
+
   // ── Views ──────────────────────────────────────────────────────────────────
 
   const handFor = (rounds, side, visibleRounds) => SPELKORT.map((s) => ({
@@ -214,6 +245,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
       spelkort: SPELKORT,
       round: current ? current.round_no : null,
       poangkort: current ? current.poangkort : null,
+      deadline: current ? new Date(roundDeadline(Date.parse(current.started_at))).toISOString() : null,
       youPlayed: current ? current[`${me}_spelkort`] !== null : false,
       opponentPlayed: current ? current[`${them}_spelkort`] !== null : false,
       yourHand: handFor(rounds, me, (rs) => rs),
@@ -274,5 +306,5 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     return other ? `Duell mot ${other}` : "Duell";
   }
 
-  return { challenge, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, finishDuell };
+  return { challenge, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, finishDuell, settleExpired };
 }
