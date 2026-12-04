@@ -9,6 +9,7 @@ import { runRelaunchMigration, readRelaunchMigrationMarker } from "./relaunch-mi
 import { buildAchievementDefinitions, computeAchievementProgress } from "./achievements.mjs";
 import { createReservations, InsufficientDiamonds, TRADE_SOURCE, DUELL_SOURCE } from "./reservations.mjs";
 import { createDuells } from "./duell/duell.mjs";
+import { createDuelligan } from "./duell/duelligan.mjs";
 import { registerDuellRoutes } from "./duell/routes.mjs";
 import { getMaintenance, setMaintenance, liftMaintenanceIfDue } from "./maintenance.mjs";
 import { LUCKA_COUNT, luckaDate, luckaDayOn, julkalenderProblems } from "./julkalender.mjs";
@@ -808,7 +809,8 @@ function reservationLabel(userId, r) {
 // ── Duell ─────────────────────────────────────────────────────────────────────
 // Rules, state and payouts live in server/duell/; this only wires it in.
 const duells = createDuells({ db, clock, random, reservations, ensurePlayerState });
-registerDuellRoutes(app, { authed, duells });
+const duelligan = createDuelligan({ db, clock });
+registerDuellRoutes(app, { authed, duells, duelligan });
 
 // Reserverade diamanter: every open reservation and what it is for.
 app.get("/api/game/reserved-diamonds", authed, (request, response) => {

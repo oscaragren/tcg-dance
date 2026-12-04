@@ -1,8 +1,8 @@
 // HTTP surface of the Duell. Thin: parse, call the service, map DuellError.
 import { DuellError } from "./duell.mjs";
 
-/** @param {import("express").Express} app @param {{ authed: import("express").RequestHandler[], duells: ReturnType<typeof import("./duell.mjs").createDuells> }} deps */
-export function registerDuellRoutes(app, { authed, duells }) {
+/** @param {import("express").Express} app @param {{ authed: import("express").RequestHandler[], duells: ReturnType<typeof import("./duell.mjs").createDuells>, duelligan: ReturnType<typeof import("./duelligan.mjs").createDuelligan> }} deps */
+export function registerDuellRoutes(app, { authed, duells, duelligan }) {
   const route = (handler) => (request, response) => {
     try {
       const result = handler(request);
@@ -28,6 +28,8 @@ export function registerDuellRoutes(app, { authed, duells }) {
       return ok({ duell: duells.view(req.auth.userId, req.params.id) });
     }));
   }
+
+  app.get("/api/duell/duelligan", authed, route((req) => ok(duelligan.standings(req.auth.userId))));
 
   app.get("/api/duell/:id", authed, route((req) => ok(duells.view(req.auth.userId, req.params.id))));
 
