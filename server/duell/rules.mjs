@@ -17,6 +17,7 @@ export const ROUNDS = SPELKORT.length;
 
 export const MIN_INSATS = 5;
 export const MAX_DUELLS_IN_PROGRESS = 5;
+export const MAX_OPEN_CHALLENGES = 5;
 
 /** Botduell: fixed Insats, a win pays back this much, and the bot's placeholder name. */
 export const BOT_INSATS = 10;
