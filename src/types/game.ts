@@ -5,6 +5,8 @@ export type GameState = {
   /** Cards the player has set to Behåll (kept out of Trades). */
   keptCardIds: string[];
   diamonds: number;
+  /** Reserverade diamanter: held for pending Trades (and later Duell Insatser). */
+  reservedDiamonds?: number;
   lastDailyClaimDate: string | null;
   canClaimDailyDiamonds: boolean;
   /** Today's daily claim before any streak bonus — higher during events. */

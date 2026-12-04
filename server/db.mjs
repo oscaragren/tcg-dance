@@ -171,7 +171,8 @@ db.exec(`
   -- Lightweight timeline of economy actions: 'pack' (quantity packs bought for
   -- diamonds), 'daily' (diamonds claimed), 'streak_bonus' (Streak bonus), 'weekly_goal' (Weekly goal payout), 'achievement' (Achievement payout), 'chest_buy' (diamonds spent),
   -- 'chest_open' (diamonds won, quantity = cards won), 'admin_grant' (manual grant, with reason),
-  -- 'trade_diamonds' (Diamonds moved between players in an accepted Trade; neither earned nor spent).
+  -- 'trade_diamonds' (Diamonds moved between players in an accepted Trade; neither earned nor spent),
+  -- 'diamonds_held' / 'diamonds_released' (Diamonds put into or returned from a reservation; neither earned nor spent).
   CREATE TABLE IF NOT EXISTS game_events (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id        TEXT NOT NULL REFERENCES users(id),
@@ -183,6 +184,21 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_game_events_created ON game_events(created_at);
   CREATE INDEX IF NOT EXISTS idx_game_events_user ON game_events(user_id);
+`);
+
+// Reserverade diamanter: Diamonds deducted from a balance but tied to something
+// unfinished (a Trade, later Duell stakes). See reservations.mjs.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS reservations (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     TEXT NOT NULL REFERENCES users(id),
+    source_type TEXT NOT NULL,
+    source_id   TEXT NOT NULL,
+    amount      INTEGER NOT NULL CHECK (amount > 0),
+    created_at  TEXT NOT NULL,
+    UNIQUE (source_type, source_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_reservations_user ON reservations(user_id);
 `);
 
 // Weekly goals. Progress is kept per player, per goal, per week (week_start is

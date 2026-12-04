@@ -30,6 +30,7 @@ const HISTORY_LABEL: Record<string, string> = {
   daily: "Daglig", streak_bonus: "Streak", weekly_goal: "Veckomål", achievement: "Achievement",
   chest_open: "Kistutbetalning", event_gift: "Eventgåva", admin_grant: "Admin-gåva", starter_step: "Kom igång", comeback_gift: "Comeback",
   pack: "Pack", chest_buy: "Kista", slot_buy: "Kistplats", trade_diamonds: "Byte (gav bort)",
+  diamonds_held: "Reserverade", diamonds_released: "Frisläppta",
 };
 
 /** The "Diamanter" tab: every source and sink per day, earned per active player vs. the target. */
@@ -90,6 +91,8 @@ export function AdminDiamondFlowPanel() {
               <th className="text-right px-3 py-2">Aktiva</th>
               <th className="text-right px-3 py-2">Per aktiv</th>
               <th className="text-right px-3 py-2">Byten*</th>
+              <th className="text-right px-3 py-2">Reserverat**</th>
+              <th className="text-right px-3 py-2">Frisläppt**</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -100,6 +103,8 @@ export function AdminDiamondFlowPanel() {
               {SINKS.map((s) => <td key={s.key} className="text-right px-3 py-2">{num(flow.totals.sinks[s.key])}</td>)}
               <td /><td />
               <td className="text-right px-3 py-2">{num(flow.totals.tradeDiamonds)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.held)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.released)}</td>
             </tr>
             {rows.map((d) => (
               <tr key={d.date}>
@@ -114,6 +119,8 @@ export function AdminDiamondFlowPanel() {
                   )}
                 </td>
                 <td className="text-right px-3 py-2">{num(d.tradeDiamonds)}</td>
+                <td className="text-right px-3 py-2">{num(d.held)}</td>
+                <td className="text-right px-3 py-2">{num(d.released)}</td>
               </tr>
             ))}
           </tbody>
@@ -121,6 +128,9 @@ export function AdminDiamondFlowPanel() {
       </div>
       <p className="text-xs text-secondary">
         * Diamanter som flyttats mellan spelare i byten. De skapas eller förstörs inte och räknas därför inte som intjänade eller spenderade.
+      </p>
+      <p className="text-xs text-secondary">
+        ** Reserverade diamanter: lämnat en spelares saldo för ett byte (senare även Duell) respektive kommit tillbaka. Räknas inte som intjänade eller spenderade.
       </p>
     </div>
   );
