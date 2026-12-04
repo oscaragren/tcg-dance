@@ -96,6 +96,9 @@ export function AdminDiamondFlowPanel() {
               <th className="text-right px-3 py-2">Byten*</th>
               <th className="text-right px-3 py-2">Reserverat**</th>
               <th className="text-right px-3 py-2">Frisläppt**</th>
+              <th className="text-right px-3 py-2">Duell reserverat**</th>
+              <th className="text-right px-3 py-2">Duell frisläppt**</th>
+              <th className="text-right px-3 py-2">Duellvinster*</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -108,6 +111,9 @@ export function AdminDiamondFlowPanel() {
               <td className="text-right px-3 py-2">{num(flow.totals.tradeDiamonds)}</td>
               <td className="text-right px-3 py-2">{num(flow.totals.held)}</td>
               <td className="text-right px-3 py-2">{num(flow.totals.released)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.duellHeld)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.duellReleased)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.duellPayouts)}</td>
             </tr>
             {rows.map((d) => (
               <tr key={d.date}>
@@ -124,16 +130,19 @@ export function AdminDiamondFlowPanel() {
                 <td className="text-right px-3 py-2">{num(d.tradeDiamonds)}</td>
                 <td className="text-right px-3 py-2">{num(d.held)}</td>
                 <td className="text-right px-3 py-2">{num(d.released)}</td>
+                <td className="text-right px-3 py-2">{num(d.duellHeld)}</td>
+                <td className="text-right px-3 py-2">{num(d.duellReleased)}</td>
+                <td className="text-right px-3 py-2">{num(d.duellPayouts)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="text-xs text-secondary">
-        * Diamanter som flyttats mellan spelare i byten. De skapas eller förstörs inte och räknas därför inte som intjänade eller spenderade.
+        * Diamanter som flyttats mellan spelare i byten respektive Duellvinster (förlorarens Insats till vinnaren). De skapas eller förstörs inte och räknas därför inte som intjänade eller spenderade.
       </p>
       <p className="text-xs text-secondary">
-        ** Reserverade diamanter: lämnat en spelares saldo för ett byte (senare även Duell) respektive kommit tillbaka. Räknas inte som intjänade eller spenderade.
+        ** Reserverade diamanter: lämnat en spelares saldo för ett byte respektive en Duell eller utmaning (egna kolumner) och kommit tillbaka. Räknas inte som intjänade eller spenderade.
       </p>
     </div>
   );
