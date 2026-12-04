@@ -3605,11 +3605,11 @@ const DIAMOND_TARGET_PER_ACTIVE_PLAYER = 300;
 const FLOW_SOURCE_BY_TYPE = {
   daily: "daily", streak_bonus: "streak", weekly_goal: "weeklyGoals", achievement: "achievements",
   chest_open: "chestPayouts", event_gift: "eventGifts", admin_grant: "adminGrants", starter_step: "starterRewards", comeback_gift: "comebackGifts",
-  lucka: "julkalender",
+  lucka: "julkalender", botduell_created: "botduellPayouts",
 };
 // Held/released Diamonds are neither earned nor spent: their own line.
 const FLOW_HELD_TYPES = { diamonds_held: "held", diamonds_released: "released" };
-const FLOW_SINK_BY_TYPE = { pack: "packs", chest_buy: "chests", slot_buy: "slots" };
+const FLOW_SINK_BY_TYPE = { pack: "packs", chest_buy: "chests", slot_buy: "slots", botduell_kept: "botduellKept" };
 
 // Per Stockholm day: every Diamond source and sink, Diamonds earned per active
 // player against the target, and Diamonds moved in Trades (kept apart: a Trade
