@@ -7,7 +7,7 @@ import type { DuellListItem, DuellOverview } from "../../types/duell";
 import type { UserSearchResult } from "../../types/game";
 import { answerUtmaning, fetchDuellOverview, sendUtmaning } from "../../utils/duellApi";
 import { DuelliganSection } from "./DuelliganSection";
-import { searchUsers } from "../../utils/gameApi";
+import { fetchFavoriter, searchUsers } from "../../utils/gameApi";
 
 const MIN_INSATS = 5;
 
@@ -32,6 +32,9 @@ function NewUtmaning({ onSent }: { onSent: () => void }) {
   const [insats, setInsats] = useState(String(MIN_INSATS));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [favoriter, setFavoriter] = useState<UserSearchResult[]>([]);
+  useEffect(() => { fetchFavoriter().then(setFavoriter).catch(() => {}); }, []);
 
   useEffect(() => {
     if (target || query.trim().length < 2) { setResults([]); return; }
@@ -62,11 +65,13 @@ function NewUtmaning({ onSent }: { onSent: () => void }) {
       ) : (
         <>
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Sök spelare" aria-label="Sök spelare" />
-          {results.length > 0 && (
+          {(query.trim().length < 2 ? favoriter : results).length > 0 && (
             <ul className="divide-y rounded-lg border">
-              {results.map((u) => (
+              {(query.trim().length < 2 ? favoriter : results).map((u) => (
                 <li key={u.id}>
-                  <button type="button" className="min-h-11 w-full px-3 text-left hover:bg-raised" onClick={() => setTarget(u)}>{u.username}</button>
+                  <button type="button" className="min-h-11 w-full px-3 text-left hover:bg-raised" onClick={() => setTarget(u)}>
+                    {u.isFavorit || query.trim().length < 2 ? "★ " : ""}{u.username}
+                  </button>
                 </li>
               ))}
             </ul>

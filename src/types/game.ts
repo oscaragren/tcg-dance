@@ -117,7 +117,7 @@ export const upgradeCardsRequired: Record<CardRarity, number | null> = {
   julkort: null,
 };
 
-export type UserSearchResult = { id: string; username: string };
+export type UserSearchResult = { id: string; username: string; isFavorit?: boolean };
 
 export type CardForTrade = { cardId: string; quantity: number };
 
@@ -144,6 +144,7 @@ export type PlayerProfile = {
   ownedCardIds: string[];
   cardsForTrade: CardForTrade[];
   isSelf: boolean;
+  isFavorit: boolean;
 };
 
 export type MarketTraderForCard = { userId: string; username: string; quantity: number };
