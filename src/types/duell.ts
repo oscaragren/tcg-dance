@@ -62,7 +62,7 @@ export type DuellRoundLog = {
 
 export type DuellView = {
   id: string;
-  status: "pending" | "active" | "finished" | "declined" | "cancelled" | "expired";
+  status: "pending" | "active" | "finished" | "declined" | "cancelled" | "cancelled_by_admin" | "expired";
   insats: number;
   you: DuellPlayer;
   opponent: DuellPlayer;

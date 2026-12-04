@@ -92,6 +92,13 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
         </div>
       )}
 
+      {view.status === "cancelled_by_admin" && (
+        <div className="rounded-xl border bg-surface p-4 text-center" role="status">
+          <p className="font-display text-lg font-bold">Duellen avbröts av en admin.</p>
+          <p className="text-secondary">Båda insatserna är tillbaka.</p>
+        </div>
+      )}
+
       {view.result && (
         <div className="rounded-xl border bg-surface p-4 text-center" role="status">
           <p className="font-display text-lg font-bold">

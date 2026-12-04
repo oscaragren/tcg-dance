@@ -166,6 +166,7 @@ export type AdminUserDetail = {
   upgrades: AdminUpgrade[];
   /** Logged Diamond movements, newest first; grants carry their reason. */
   diamondHistory: { type: string; diamonds: number; reason: string | null; createdAt: string }[];
+  duell: { record: { won: number; drawn: number; lost: number }; reservedDiamonds: number };
 };
 
 export type AdminPoolEntry = {
@@ -427,6 +428,10 @@ export type AdminDiamondFlowDay = {
   spent: number;
   /** Diamonds moved between players in Trades: neither earned nor spent. */
   tradeDiamonds: number;
+  /** Duell Insatser held, given back, and paid from loser to winner (moving between players: neither earned nor spent). */
+  duellHeld: number;
+  duellReleased: number;
+  duellPayouts: number;
   /** Diamonds put into reservations and returned from them: their own line, neither earned nor spent. */
   held: number;
   released: number;
@@ -491,4 +496,39 @@ export type AdminJulkalender = {
 
 export async function fetchAdminJulkalender(year?: number): Promise<AdminJulkalender> {
   return adminRequest<AdminJulkalender>(`/api/admin/julkalender${year ? `?year=${year}` : ""}`, { method: "GET" });
+}
+
+export type AdminDuellPlayer = { id: string | null; username: string };
+export type AdminDuell = {
+  id: string;
+  status: "active" | "finished" | "cancelled_by_admin";
+  insats: number;
+  bot: boolean;
+  challenger: AdminDuellPlayer;
+  opponent: AdminDuellPlayer;
+  winner: AdminDuellPlayer | null;
+  result: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+export type AdminDuellChallenge = {
+  id: string;
+  kind: "open" | "directed";
+  insats: number;
+  createdAt: string;
+  creator: AdminDuellPlayer;
+  target: AdminDuellPlayer | null;
+};
+
+export async function fetchAdminDuells(): Promise<{ duells: AdminDuell[]; challenges: AdminDuellChallenge[] }> {
+  return adminRequest("/api/admin/duells", { method: "GET" });
+}
+
+export async function cancelAdminDuell(id: string): Promise<{ ok: true }> {
+  return adminRequest(`/api/admin/duells/${id}/cancel`, { method: "POST" });
+}
+
+export async function cancelAdminChallenge(id: string): Promise<{ ok: true }> {
+  return adminRequest(`/api/admin/challenges/${id}/cancel`, { method: "POST" });
 }

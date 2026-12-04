@@ -8,6 +8,7 @@ import { AdminDiamondFlowPanel, DiamondGrantControl, DiamondHistory } from "../.
 import { AdminMaintenance } from "../../components/web/AdminMaintenance";
 import { AdminEvents } from "../../components/web/AdminEvents";
 import { AdminJulkalender } from "../../components/web/AdminJulkalender";
+import { AdminDuells } from "../../components/web/AdminDuells";
 import { AdminBanners, PoolSkewView } from "../../components/web/AdminTopUps";
 import { cardById, rarityOrder } from "../../data/cards";
 import {
@@ -392,6 +393,9 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 <TabsTrigger value="events" className="gap-1.5">
                   <CalendarDays className="w-3.5 h-3.5" /> Event
                 </TabsTrigger>
+                <TabsTrigger value="duells" className="gap-1.5">
+                  <span aria-hidden>⚔️</span> Duell
+                </TabsTrigger>
                 <TabsTrigger value="julkalender" className="gap-1.5">
                   <span aria-hidden>🎄</span> Julkalender
                 </TabsTrigger>
@@ -756,6 +760,10 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             {/* Card pool */}
             <TabsContent value="events">
               <AdminEvents onChanged={reloadPool} />
+            </TabsContent>
+
+            <TabsContent value="duells">
+              <AdminDuells />
             </TabsContent>
 
             <TabsContent value="julkalender">
@@ -1195,6 +1203,11 @@ function UserDetail({ detail }: { detail: AdminUserDetail }) {
         {state.canClaimDailyDiamonds ? " · kan hämta idag" : " · redan hämtade idag"}
         {" · "}
         {totals.achievementsClaimed} av {totals.achievementsTotal} prestationer uthämtade
+      </p>
+      <p className="text-xs text-secondary -mt-4">
+        Duell: {detail.duell.record.won} vunna · {detail.duell.record.drawn} oavgjorda · {detail.duell.record.lost} förlorade
+        {" · "}
+        {detail.duell.reservedDiamonds} reserverade diamanter
       </p>
 
       {/* Rarity split */}

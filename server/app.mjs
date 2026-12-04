@@ -8,7 +8,7 @@ import { loadGameCatalog } from "./gameCatalog.mjs";
 import { runRelaunchMigration, readRelaunchMigrationMarker } from "./relaunch-migration.mjs";
 import { buildAchievementDefinitions, computeAchievementProgress } from "./achievements.mjs";
 import { createReservations, InsufficientDiamonds, TRADE_SOURCE, DUELL_SOURCE } from "./reservations.mjs";
-import { createDuells } from "./duell/duell.mjs";
+import { createDuells, DuellError } from "./duell/duell.mjs";
 import { createDuelligan } from "./duell/duelligan.mjs";
 import { registerDuellRoutes } from "./duell/routes.mjs";
 import { createFavoriter, registerFavoriterRoutes } from "./favoriter.mjs";
@@ -3565,6 +3565,7 @@ app.get("/api/admin/users/:id", requireAdmin, (request, response) => {
       claimedAt: r.claimed_at,
     })),
     trades,
+    duell: { record: duells.record(userId), reservedDiamonds: reservations.total(userId) },
     // Every Diamond movement logged for this player, newest first (grants carry their reason).
     diamondHistory: db
       .prepare("SELECT type, diamonds, reason, created_at FROM game_events WHERE user_id = ? AND diamonds != 0 ORDER BY id DESC LIMIT 200")
@@ -3653,6 +3654,9 @@ const FLOW_SOURCE_BY_TYPE = {
 };
 // Held/released Diamonds are neither earned nor spent: their own line.
 const FLOW_HELD_TYPES = { diamonds_held: "held", diamonds_released: "released" };
+// The same, for Diamonds held for a Duell or challenge (reason "duell:<id>"), and the Duell payout between players.
+const FLOW_DUELL_HELD_TYPES = { diamonds_held: "duellHeld", diamonds_released: "duellReleased" };
+const isDuellReason = (reason) => typeof reason === "string" && reason.startsWith(`${DUELL_SOURCE}:`);
 const FLOW_SINK_BY_TYPE = { pack: "packs", chest_buy: "chests", slot_buy: "slots", botduell_kept: "botduellKept" };
 
 // Per Stockholm day: every Diamond source and sink, Diamonds earned per active
@@ -3666,7 +3670,7 @@ app.get("/api/admin/diamond-flow", requireAdmin, (request, response) => {
   const zero = (map) => Object.fromEntries(Object.values(map).map((k) => [k, 0]));
   const emptyDay = (date) => ({
     date, sources: zero(FLOW_SOURCE_BY_TYPE), sinks: zero(FLOW_SINK_BY_TYPE),
-    earned: 0, spent: 0, tradeDiamonds: 0, held: 0, released: 0, activePlayers: new Set(),
+    earned: 0, spent: 0, tradeDiamonds: 0, held: 0, released: 0, duellHeld: 0, duellReleased: 0, duellPayouts: 0, activePlayers: new Set(),
   });
   const byDay = new Map();
   for (let i = days - 1; i >= 0; i--) {
@@ -3674,7 +3678,7 @@ app.get("/api/admin/diamond-flow", requireAdmin, (request, response) => {
     byDay.set(date, emptyDay(date));
   }
   const events = db
-    .prepare("SELECT user_id, type, diamonds, created_at FROM game_events WHERE created_at >= ?")
+    .prepare("SELECT user_id, type, diamonds, reason, created_at FROM game_events WHERE created_at >= ?")
     .all(new Date(now - days * DAY).toISOString());
   for (const e of events) {
     const d = byDay.get(stockholmDay(e.created_at));
@@ -3682,18 +3686,20 @@ app.get("/api/admin/diamond-flow", requireAdmin, (request, response) => {
     if (e.type !== "admin_grant" && !FLOW_HELD_TYPES[e.type]) d.activePlayers.add(e.user_id);
     if (FLOW_SOURCE_BY_TYPE[e.type]) { d.sources[FLOW_SOURCE_BY_TYPE[e.type]] += e.diamonds; d.earned += e.diamonds; }
     else if (FLOW_SINK_BY_TYPE[e.type]) { d.sinks[FLOW_SINK_BY_TYPE[e.type]] += e.diamonds; d.spent += e.diamonds; }
-    else if (e.type === "trade_diamonds" || e.type === "duell_diamonds") d.tradeDiamonds += e.diamonds;
-    else if (FLOW_HELD_TYPES[e.type]) d[FLOW_HELD_TYPES[e.type]] += e.diamonds;
+    else if (e.type === "trade_diamonds") d.tradeDiamonds += e.diamonds;
+    else if (e.type === "duell_diamonds") d.duellPayouts += e.diamonds;
+    else if (FLOW_HELD_TYPES[e.type]) d[(isDuellReason(e.reason) ? FLOW_DUELL_HELD_TYPES : FLOW_HELD_TYPES)[e.type]] += e.diamonds;
   }
   const rows = [...byDay.values()].map((d) => {
     const active = d.activePlayers.size;
     return { ...d, activePlayers: active, earnedPerActivePlayer: active ? Math.round(d.earned / active) : null };
   });
-  const totals = { sources: zero(FLOW_SOURCE_BY_TYPE), sinks: zero(FLOW_SINK_BY_TYPE), earned: 0, spent: 0, tradeDiamonds: 0, held: 0, released: 0 };
+  const totals = { sources: zero(FLOW_SOURCE_BY_TYPE), sinks: zero(FLOW_SINK_BY_TYPE), earned: 0, spent: 0, tradeDiamonds: 0, held: 0, released: 0, duellHeld: 0, duellReleased: 0, duellPayouts: 0 };
   for (const d of rows) {
     for (const k of Object.keys(totals.sources)) totals.sources[k] += d.sources[k];
     for (const k of Object.keys(totals.sinks)) totals.sinks[k] += d.sinks[k];
     totals.earned += d.earned; totals.spent += d.spent; totals.tradeDiamonds += d.tradeDiamonds; totals.held += d.held; totals.released += d.released;
+    totals.duellHeld += d.duellHeld; totals.duellReleased += d.duellReleased; totals.duellPayouts += d.duellPayouts;
   }
   response.json({ target: DIAMOND_TARGET_PER_ACTIVE_PLAYER, days: rows, totals });
 });
@@ -3995,6 +4001,18 @@ const stmtAdminTrades = db.prepare(`
 // Every trade, newest first, valued on both sides and flagged when heavily
 // one-sided. Returned whole rather than pre-filtered so the admin page can show
 // "all" and "flagged only" without a second round trip — this table is small.
+// Duells (in progress and finished) and open challenges, with the two support actions.
+app.get("/api/admin/duells", requireAdmin, (_request, response) => { response.json(duells.adminList()); });
+const adminDuellAction = (action) => (request, response) => {
+  try { action(request.params.id); response.json({ ok: true }); }
+  catch (err) {
+    if (err instanceof DuellError) { response.status(err.status).json({ message: err.message }); return; }
+    throw err;
+  }
+};
+app.post("/api/admin/duells/:id/cancel", requireAdmin, adminDuellAction((id) => duells.adminCancelDuell(id)));
+app.post("/api/admin/challenges/:id/cancel", requireAdmin, adminDuellAction((id) => duells.adminCancelChallenge(id)));
+
 app.get("/api/admin/trades", requireAdmin, (_request, response) => {
   const rows = stmtAdminTrades.all();
   const exclusive = exclusivePairKeys();
