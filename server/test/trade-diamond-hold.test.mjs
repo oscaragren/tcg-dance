@@ -214,3 +214,15 @@ test("launch step expires Trades already past 7 days instead of holding and canc
   assert.equal(t.db.prepare("SELECT COUNT(*) n FROM announcements").get().n, before);
   assert.equal((await state(alice)).diamonds, 500);
 });
+
+test("launch step announces reserved Diamonds to players even when no Trade had to be cancelled, and only once", async () => {
+  const ins = t.db.prepare("INSERT INTO trades (id, sender_user_id, receiver_user_id, offered_card_ids, offered_diamonds, requested_card_ids, requested_diamonds, status, created_at) VALUES (?, ?, ?, '[]', ?, '[\"r1\"]', 0, 'pending', ?)");
+  ins.run("p1", alice.userId, bob.userId, 100, "2026-03-09T10:00:00.000Z");
+  const list = async () => (await t.request("GET", "/api/announcements", { cookie: bob.cookie })).body;
+  const countBefore = JSON.stringify(await list()).split("reserver").length;
+  assert.equal(t.holdPendingTrades().cancelled, 0);
+  const after = JSON.stringify(await list());
+  assert.ok(after.split("reserver").length > countBefore);
+  t.holdPendingTrades();
+  assert.equal(JSON.stringify(await list()), after);
+});
