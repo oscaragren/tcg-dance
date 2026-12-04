@@ -27,7 +27,7 @@ test("a ban cancels the player's Öppna utmaningar and sent and received Utmanin
   assert.deepEqual(await balance(b), [950, 50]);
   assert.equal((await ban(b)).status, 200);
   assert.deepEqual(await balance(b), [1000, 0]);
-  assert.deepEqual(await balance(a), [960, 50]); // only the Utmaning to c is still held
+  assert.deepEqual(await balance(a), [950, 50]); // only the Utmaning to c is still held
   assert.deepEqual(await balance(c), [1000, 0]);
   assert.equal((await api(c, "GET", "/api/duell/open")).body.open.length, 0);
   const view = (await api(a, "GET", `/api/duell/${received}`)).body;
