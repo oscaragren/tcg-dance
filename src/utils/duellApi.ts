@@ -1,0 +1,24 @@
+import type { DuellOverview, DuellView } from "../types/duell";
+import { fetchGameState, requestJson } from "./gameApi";
+
+const post = <T,>(path: string, body?: unknown) =>
+  requestJson<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+
+/** Re-reads the balance so the header shows held and paid-out Diamonds (Duell responses carry no GameState). */
+const thenRefreshBalance = async <T,>(result: Promise<T>): Promise<T> => {
+  const value = await result;
+  void fetchGameState().catch(() => {});
+  return value;
+};
+
+export const fetchDuellOverview = () => requestJson<DuellOverview>("/api/duell", { method: "GET" });
+export const fetchDuell = (id: string) => requestJson<DuellView>(`/api/duell/${id}`, { method: "GET" });
+
+export const sendUtmaning = (opponentUserId: string, insats: number) =>
+  thenRefreshBalance(post<{ duellId: string }>("/api/duell/challenges", { opponentUserId, insats }));
+
+export const answerUtmaning = (id: string, verb: "accept" | "decline" | "cancel") =>
+  thenRefreshBalance(post<{ duell: DuellView }>(`/api/duell/challenges/${id}/${verb}`));
+
+export const playSpelkort = (id: string, spelkort: number) =>
+  thenRefreshBalance(post<DuellView>(`/api/duell/${id}/play`, { spelkort }));

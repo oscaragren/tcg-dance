@@ -172,7 +172,8 @@ db.exec(`
   -- diamonds), 'daily' (diamonds claimed), 'streak_bonus' (Streak bonus), 'weekly_goal' (Weekly goal payout), 'achievement' (Achievement payout), 'chest_buy' (diamonds spent),
   -- 'chest_open' (diamonds won, quantity = cards won), 'admin_grant' (manual grant, with reason),
   -- 'trade_diamonds' (Diamonds moved between players in an accepted Trade; neither earned nor spent),
-  -- 'diamonds_held' / 'diamonds_released' (Diamonds put into or returned from a reservation; neither earned nor spent).
+  -- 'diamonds_held' / 'diamonds_released' (Diamonds put into or returned from a reservation; neither earned nor spent),
+  -- 'duell_diamonds' (an Insats moving from the Duell's loser to its winner; neither earned nor spent).
   CREATE TABLE IF NOT EXISTS game_events (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id        TEXT NOT NULL REFERENCES users(id),
@@ -199,6 +200,38 @@ db.exec(`
     UNIQUE (source_type, source_id, user_id)
   );
   CREATE INDEX IF NOT EXISTS idx_reservations_user ON reservations(user_id);
+`);
+
+// Duell (see server/duell/). One row per Utmaning or Duell: `status` moves
+// pending -> active -> finished, or pending -> declined / cancelled (later also
+// expired). `opponent_user_id` is NULL for a future Öppen utmaning. `poang_order`
+// is the secret Poängkort order (JSON); only the current round's card is ever
+// shown. One duell_rounds row exists per round started; a Spelkort column stays
+// NULL until that player has played, and is never returned until both have.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS duells (
+    id               TEXT PRIMARY KEY,
+    challenger_user_id TEXT NOT NULL REFERENCES users(id),
+    opponent_user_id TEXT REFERENCES users(id),
+    insats           INTEGER NOT NULL CHECK (insats > 0),
+    status           TEXT NOT NULL,
+    created_at       TEXT NOT NULL,
+    started_at       TEXT,
+    finished_at      TEXT,
+    poang_order      TEXT,
+    result           TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_duells_challenger ON duells(challenger_user_id);
+  CREATE INDEX IF NOT EXISTS idx_duells_opponent ON duells(opponent_user_id);
+  CREATE TABLE IF NOT EXISTS duell_rounds (
+    duell_id            TEXT NOT NULL REFERENCES duells(id),
+    round_no            INTEGER NOT NULL,
+    poangkort           INTEGER NOT NULL,
+    challenger_spelkort INTEGER,
+    opponent_spelkort   INTEGER,
+    started_at          TEXT NOT NULL,
+    PRIMARY KEY (duell_id, round_no)
+  );
 `);
 
 // Weekly goals. Progress is kept per player, per goal, per week (week_start is

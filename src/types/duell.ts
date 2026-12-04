@@ -1,0 +1,56 @@
+/** Shapes of the /api/duell responses (server/duell/duell.mjs). */
+
+export type DuellPlayer = { id: string; username: string };
+
+/** One Spelkort as the server defines it; `label` is all that is ever displayed. */
+export type SpelkortDef = { rank: number; label: string };
+export type HandCard = SpelkortDef & { used: boolean };
+
+export type DuellListItem = {
+  id: string;
+  insats: number;
+  createdAt: string;
+  challenger: DuellPlayer;
+  opponent: DuellPlayer;
+};
+
+export type DuellInProgress = DuellListItem & {
+  round: number;
+  score: { you: number; opponent: number };
+  youPlayed: boolean;
+  yourMove: boolean;
+};
+
+export type DuellOverview = {
+  incoming: DuellListItem[];
+  sent: DuellListItem[];
+  inProgress: DuellInProgress[];
+  /** Duells waiting on the player's move plus incoming Utmaningar. */
+  badge: number;
+};
+
+export type DuellRoundLog = {
+  round: number;
+  poangkort: number;
+  you: number;
+  opponent: number;
+  winner: "you" | "opponent" | null;
+};
+
+export type DuellView = {
+  id: string;
+  status: "pending" | "active" | "finished" | "declined" | "cancelled" | "expired";
+  insats: number;
+  you: DuellPlayer;
+  opponent: DuellPlayer;
+  spelkort: SpelkortDef[];
+  round: number | null;
+  poangkort: number | null;
+  youPlayed: boolean;
+  opponentPlayed: boolean;
+  yourHand: HandCard[];
+  opponentHand: HandCard[];
+  score: { you: number; opponent: number };
+  rounds: DuellRoundLog[];
+  result?: { outcome: "won" | "lost" | "draw"; diamonds: number };
+};

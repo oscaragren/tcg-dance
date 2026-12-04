@@ -22,7 +22,7 @@ async function parseErrorMessage(response: Response): Promise<string> {
   return "Unexpected server error.";
 }
 
-async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
+export async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     credentials: "include",
     headers: {
