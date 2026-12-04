@@ -12,6 +12,7 @@ const thenRefreshBalance = async <T,>(result: Promise<T>): Promise<T> => {
 };
 
 export const fetchDuellOverview = () => requestJson<DuellOverview>("/api/duell", { method: "GET" });
+export const fetchDuellBadge = () => requestJson<{ count: number }>("/api/duell/badge", { method: "GET" });
 export const fetchDuell = (id: string) => requestJson<DuellView>(`/api/duell/${id}`, { method: "GET" });
 
 export const sendUtmaning = (opponentUserId: string, insats: number) =>

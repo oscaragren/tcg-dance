@@ -17,6 +17,9 @@ export function registerDuellRoutes(app, { authed, duells, duelligan }) {
 
   app.get("/api/duell", authed, route((req) => ok(duells.overview(req.auth.userId))));
 
+  // Cheap poll for the Duell tab badge.
+  app.get("/api/duell/badge", authed, route((req) => ok({ count: duells.badge(req.auth.userId) })));
+
   app.post("/api/duell/challenges", authed, route((req) =>
     ({ status: 201, body: duells.challenge(req.auth.userId, {
       opponentUserId: req.body?.opponentUserId, insats: req.body?.insats,
