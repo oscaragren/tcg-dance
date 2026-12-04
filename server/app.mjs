@@ -1791,6 +1791,7 @@ app.get("/api/users/:userId/profile", authed, (request, response) => {
     cardsForTrade,
     isSelf: user.id === request.auth.userId,
     isFavorit: favoriter.has(request.auth.userId, user.id),
+    record: duells.record(user.id),
   });
 });
 

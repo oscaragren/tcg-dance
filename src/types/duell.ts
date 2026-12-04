@@ -14,11 +14,23 @@ export type DuellListItem = {
   opponent: DuellPlayer;
 };
 
+export type DuellRecord = { won: number; drawn: number; lost: number };
+
+export type DuellHistoryItem = {
+  id: string;
+  opponent: DuellPlayer;
+  bot: boolean;
+  insats: number;
+  score: { you: number; opponent: number };
+  result?: { outcome: "won" | "lost" | "draw"; diamonds: number };
+  finishedAt: string;
+};
+
 export type OpenUtmaning = {
   id: string;
   insats: number;
   createdAt: string;
-  creator: DuellPlayer;
+  creator: DuellPlayer & { record: DuellRecord };
   /** The player's own offer: marked "Din" and not takeable. */
   own: boolean;
 };
@@ -34,6 +46,8 @@ export type DuellOverview = {
   incoming: DuellListItem[];
   sent: DuellListItem[];
   inProgress: DuellInProgress[];
+  /** Finished Duells from the last 30 days, Botduells included. */
+  history: DuellHistoryItem[];
   /** Duells waiting on the player's move plus incoming Utmaningar. */
   badge: number;
 };

@@ -148,7 +148,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     const order = sort === "date" ? byDate : (a, b) => b.insats - a.insats || byDate(a, b);
     return openRows.all().sort(order).map((r) => ({
       id: r.id, insats: r.insats, createdAt: r.created_at,
-      creator: user(r.challenger_user_id), own: r.challenger_user_id === userId,
+      creator: { ...user(r.challenger_user_id), record: record(r.challenger_user_id) }, own: r.challenger_user_id === userId,
     }));
   }
 
@@ -364,9 +364,37 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     "SELECT id FROM duells WHERE status IN ('pending', 'active') AND (challenger_user_id = ? OR opponent_user_id = ?) ORDER BY created_at, id",
   );
 
-  /** The Duell tab: incoming and sent Utmaningar and Duells in progress. */
+  const HISTORY_MS = 30 * 24 * 60 * 60 * 1000;
+  const historyFor = db.prepare(
+    "SELECT id FROM duells WHERE status = 'finished' AND finished_at >= ? AND (challenger_user_id = ? OR opponent_user_id = ?) ORDER BY finished_at DESC, id",
+  );
+  const finishedAgainstPlayers = db.prepare(
+    "SELECT challenger_user_id AS c, result FROM duells WHERE status = 'finished' AND is_bot = 0 AND (challenger_user_id = ? OR opponent_user_id = ?)",
+  );
+
+  /** All-time won/drawn/lost against people (forfeits included, Botduells excluded). Read from Duell rows, which are never deleted. */
+  function record(userId) {
+    const out = { won: 0, drawn: 0, lost: 0 };
+    for (const r of finishedAgainstPlayers.all(userId, userId)) {
+      if (r.result === "draw") out.drawn++;
+      else if ((r.result === "challenger") === (r.c === userId)) out.won++;
+      else out.lost++;
+    }
+    return out;
+  }
+
+  /** The player's finished Duells from the last 30 days (Botduells included), newest first. */
+  function history(userId) {
+    const since = new Date(clock.now() - HISTORY_MS).toISOString();
+    return historyFor.all(since, userId, userId).map(({ id }) => {
+      const v = view(userId, id);
+      return { id, opponent: v.opponent, bot: v.bot, insats: v.insats, score: v.score, result: v.result, finishedAt: getDuell.get(id).finished_at };
+    });
+  }
+
+  /** The Duell tab: incoming and sent Utmaningar, Duells in progress and 30-day history. */
   function overview(userId) {
-    const out = { incoming: [], sent: [], inProgress: [], badge: 0 };
+    const out = { incoming: [], sent: [], inProgress: [], history: history(userId), badge: 0 };
     for (const { id } of listFor.all(userId, userId)) {
       const row = getDuell.get(id);
       const v = view(userId, id);
@@ -397,5 +425,5 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     return other ? `Duell mot ${other}` : "Duell";
   }
 
-  return { startBotduell, challenge, publish, take, listOpen, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, finishDuell, settleExpired };
+  return { startBotduell, challenge, publish, take, listOpen, accept, decline, cancel, play, view, overview, record, badge, reservationLabel, closeChallenge, finishDuell, settleExpired };
 }
