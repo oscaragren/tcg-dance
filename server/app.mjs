@@ -9,7 +9,7 @@ import { runRelaunchMigration, readRelaunchMigrationMarker } from "./relaunch-mi
 import { buildAchievementDefinitions, computeAchievementProgress } from "./achievements.mjs";
 import { createReservations, InsufficientDiamonds, TRADE_SOURCE, DUELL_SOURCE } from "./reservations.mjs";
 import { createDuells, DuellError } from "./duell/duell.mjs";
-import { createDuelligan } from "./duell/duelligan.mjs";
+import { createDuelligan, AdminError } from "./duell/duelligan.mjs";
 import { registerDuellRoutes } from "./duell/routes.mjs";
 import { createFavoriter, registerFavoriterRoutes } from "./favoriter.mjs";
 import { getMaintenance, setMaintenance, liftMaintenanceIfDue } from "./maintenance.mjs";
@@ -3670,7 +3670,7 @@ app.get("/api/admin/diamond-flow", requireAdmin, (request, response) => {
   const zero = (map) => Object.fromEntries(Object.values(map).map((k) => [k, 0]));
   const emptyDay = (date) => ({
     date, sources: zero(FLOW_SOURCE_BY_TYPE), sinks: zero(FLOW_SINK_BY_TYPE),
-    earned: 0, spent: 0, tradeDiamonds: 0, held: 0, released: 0, duellHeld: 0, duellReleased: 0, duellPayouts: 0, activePlayers: new Set(),
+    earned: 0, spent: 0, tradeDiamonds: 0, held: 0, released: 0, duellHeld: 0, duellReleased: 0, duellPayouts: 0, botduellNet: 0, activePlayers: new Set(),
   });
   const byDay = new Map();
   for (let i = days - 1; i >= 0; i--) {
@@ -3691,15 +3691,16 @@ app.get("/api/admin/diamond-flow", requireAdmin, (request, response) => {
     else if (FLOW_HELD_TYPES[e.type]) d[(isDuellReason(e.reason) ? FLOW_DUELL_HELD_TYPES : FLOW_HELD_TYPES)[e.type]] += e.diamonds;
   }
   const rows = [...byDay.values()].map((d) => {
+    d.botduellNet = d.sources.botduellPayouts - d.sinks.botduellKept; // Diamonds the bot created minus destroyed
     const active = d.activePlayers.size;
     return { ...d, activePlayers: active, earnedPerActivePlayer: active ? Math.round(d.earned / active) : null };
   });
-  const totals = { sources: zero(FLOW_SOURCE_BY_TYPE), sinks: zero(FLOW_SINK_BY_TYPE), earned: 0, spent: 0, tradeDiamonds: 0, held: 0, released: 0, duellHeld: 0, duellReleased: 0, duellPayouts: 0 };
+  const totals = { sources: zero(FLOW_SOURCE_BY_TYPE), sinks: zero(FLOW_SINK_BY_TYPE), earned: 0, spent: 0, tradeDiamonds: 0, held: 0, released: 0, duellHeld: 0, duellReleased: 0, duellPayouts: 0, botduellNet: 0 };
   for (const d of rows) {
     for (const k of Object.keys(totals.sources)) totals.sources[k] += d.sources[k];
     for (const k of Object.keys(totals.sinks)) totals.sinks[k] += d.sinks[k];
     totals.earned += d.earned; totals.spent += d.spent; totals.tradeDiamonds += d.tradeDiamonds; totals.held += d.held; totals.released += d.released;
-    totals.duellHeld += d.duellHeld; totals.duellReleased += d.duellReleased; totals.duellPayouts += d.duellPayouts;
+    totals.duellHeld += d.duellHeld; totals.duellReleased += d.duellReleased; totals.duellPayouts += d.duellPayouts; totals.botduellNet += d.botduellNet;
   }
   response.json({ target: DIAMOND_TARGET_PER_ACTIVE_PLAYER, days: rows, totals });
 });
@@ -4002,7 +4003,21 @@ const stmtAdminTrades = db.prepare(`
 // one-sided. Returned whole rather than pre-filtered so the admin page can show
 // "all" and "flagged only" without a second round trip — this table is small.
 // Duells (in progress and finished) and open challenges, with the two support actions.
-app.get("/api/admin/duells", requireAdmin, (_request, response) => { response.json(duells.adminList()); });
+app.get("/api/admin/duells", requireAdmin, (request, response) => {
+  const kind = request.query.kind === "bot" || request.query.kind === "player" ? request.query.kind : undefined;
+  response.json(duells.adminList(kind));
+});
+// Duelligan for admins: the full standings, the Par table, and leaving a player out of this week's prizes.
+app.get("/api/admin/duelligan", requireAdmin, (_request, response) => { response.json(duelligan.adminOverview()); });
+const duelliganExclusion = (excluded) => (request, response) => {
+  try { duelligan.setExcluded(request.params.id, excluded); response.json({ ok: true }); }
+  catch (err) {
+    if (err instanceof AdminError) { response.status(err.status).json({ message: err.message }); return; }
+    throw err;
+  }
+};
+app.post("/api/admin/duelligan/exclusions/:id", requireAdmin, duelliganExclusion(true));
+app.delete("/api/admin/duelligan/exclusions/:id", requireAdmin, duelliganExclusion(false));
 const adminDuellAction = (action) => (request, response) => {
   try { action(request.params.id); response.json({ ok: true }); }
   catch (err) {

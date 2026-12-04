@@ -378,6 +378,12 @@ db.exec(`
     settled_at TEXT NOT NULL,
     top        TEXT NOT NULL
   );
+  -- Players an admin has left out of a week's Duelligan prizes (reversible until the week is paid out).
+  CREATE TABLE IF NOT EXISTS duelligan_exclusions (
+    week_start TEXT NOT NULL,
+    user_id    TEXT NOT NULL,
+    PRIMARY KEY (week_start, user_id)
+  );
   CREATE TABLE IF NOT EXISTS duelligan_prizes (
     id           TEXT PRIMARY KEY,
     week_start   TEXT NOT NULL,
