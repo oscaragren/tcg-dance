@@ -73,18 +73,52 @@ Giving up a fixed number of same-Rarity Copies from one Collection to receive on
 _Avoid_: Combine, craft, fuse
 
 **Trade**:
-An exchange of Copies and/or Diamonds between two players.
+An exchange of Copies and/or Diamonds between two players. Diamonds a player offers leave their balance as soon as the Trade is sent and come back if it is declined, cancelled, countered or expires; Copies are not held and are only checked when the Trade is accepted.
 _Avoid_: Swap, byte (in English text)
 
 **Incoming Trade**:
 A Trade proposed to a player that they have not yet accepted or declined. It is a decision about another player, so it is never mixed in with rewards and is only accepted after seeing exactly what is given and received.
 _Avoid_: Pending trade, trade request
 
+### Duell
+
+**Duell**:
+A five-round game between two players, played turn by turn, where the winner takes the loser's Insats. Each round a Poängkort is turned face up, both players secretly play one Spelkort, both are revealed, and the higher Spelkort takes the Poängkort's points; on equal Spelkort nobody does. Most points after five rounds wins, and a drawn Duell gives both Insatser back. A player who has not played within 24 hours of a round starting loses the Duell.
+_Avoid_: Battle, match, Goofspiel (in Swedish UI text)
+
+**Spelkort**:
+One of the five fixed game pieces, ranked from weakest to strongest, that every player holds in every Duell. Each is played exactly once per Duell. Spelkort are not Cards: nobody owns, collects, trades or upgrades them, and they exist only inside the Duell.
+_Avoid_: Card (a Card is always a collectible dance couple)
+
+**Poängkort**:
+One of the five face-up cards, worth 1 to 5 points, that decide what each round of a Duell is worth. Each is used once per Duell, in random order. Like Spelkort, they are not Cards.
+_Avoid_: Prize card, worth card
+
+**Insats**:
+The Diamonds each player puts into a Duell, at least 5 and with no upper limit. They leave the player's balance as soon as they create or accept an Öppen utmaning or Utmaning, and come back if it is cancelled, declined or expires. A Duell is zero-sum: no Diamonds are created or destroyed, they only move from loser to winner.
+_Avoid_: Bet, wager, pot
+
+**Öppen utmaning**:
+A published offer of a Duell at a chosen Insats that any other player can take; the first player to take it starts the Duell straight away. It expires after 48 hours if nobody takes it, and its creator can cancel it until then.
+_Avoid_: Lobby, open game, listing
+
+**Utmaning**:
+An offer of a Duell at a chosen Insats sent to one specific player, who accepts or declines it. It expires after 48 hours unanswered.
+_Avoid_: Challenge request, invite
+
+**Favorit**:
+A player someone has bookmarked so they are easy to find and challenge. It is one-way and private: the other player is not told and does not have to agree.
+_Avoid_: Friend, follower
+
 ### Economy
 
 **Diamonds**:
 The single in-game currency, earned daily and from Achievements and Chests, spent on Packs and Chests.
 _Avoid_: Gems, coins
+
+**Reserverade diamanter**:
+Diamonds that have left a player's balance but are still tied to something unfinished: an Insats in an Öppen utmaning, Utmaning or Duell in progress, or Diamonds offered in a pending Trade. They return or move on when that thing ends.
+_Avoid_: Locked, frozen, escrow (in Swedish UI text)
 
 **Chest**:
 A container that pays out rewards. A bought Chest becomes collectable after a wait time; a Chest from a Lucka opens straight away. Its Cards only come from Collections whose Pack is on sale.
