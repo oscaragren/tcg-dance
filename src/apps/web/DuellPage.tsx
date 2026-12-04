@@ -6,6 +6,7 @@ import type { AuthUser } from "../../types/auth";
 import type { DuellListItem, DuellOverview } from "../../types/duell";
 import type { UserSearchResult } from "../../types/game";
 import { answerUtmaning, fetchDuellOverview, sendUtmaning } from "../../utils/duellApi";
+import { DuelliganSection } from "./DuelliganSection";
 import { fetchFavoriter, searchUsers } from "../../utils/gameApi";
 
 const MIN_INSATS = 5;
@@ -139,6 +140,8 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
         <p className="text-sm text-secondary">Fem rundor, högst poäng tar båda insatserna.</p>
       </header>
       {error && <p role="alert" className="px-4 text-sm text-danger">{error}</p>}
+
+      <DuelliganSection reloadKey={overview} />
 
       <Section title="Utmana en spelare"><NewUtmaning onSent={load} /></Section>
 

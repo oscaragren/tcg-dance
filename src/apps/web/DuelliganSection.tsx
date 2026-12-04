@@ -1,0 +1,61 @@
+import { useEffect, useState } from "react";
+import type { Duelligan } from "../../types/duell";
+import { fetchDuelligan } from "../../utils/duellApi";
+import { useNow } from "../../utils/useNow";
+
+const MIN_DUELLS = 3;
+
+function countdown(ms: number) {
+  if (ms <= 0) return "0 min";
+  const minutes = Math.floor(ms / 60_000);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  return days > 0 ? `${days} d ${hours} h` : `${hours} h ${minutes % 60} min`;
+}
+
+const net = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+/** Weekly Duelligan standings with the viewer's own row and a countdown to the week's end. */
+export function DuelliganSection({ reloadKey }: { reloadKey?: unknown }) {
+  const [data, setData] = useState<Duelligan | null>(null);
+  const now = useNow(60_000);
+  useEffect(() => { fetchDuelligan().then(setData).catch(() => {}); }, [reloadKey]);
+
+  if (!data) return null;
+  const { top, you } = data;
+  const inTop = top.some((r) => r.username === you.username);
+  return (
+    <section className="mx-4 flex flex-col gap-2">
+      <h2 className="font-display text-lg font-bold">Duelligan</h2>
+      <p className="text-sm text-secondary">
+        Veckan slutar om {countdown(Date.parse(data.weekEndsAt) - now)}. Minst {MIN_DUELLS} Duell mot andra spelare för att rankas.
+      </p>
+      {top.length > 0 ? (
+        <ol className="divide-y overflow-hidden rounded-xl border bg-surface">
+          {top.map((r) => (
+            <li key={r.username} className={`flex items-center gap-3 px-4 py-2 ${r.username === you.username ? "font-semibold" : ""}`}>
+              <span className="w-6 text-secondary">{r.rank}</span>
+              <span className="flex-1 truncate">{r.username}</span>
+              <span className="text-sm text-secondary">{r.duells} Duell</span>
+              <span>{net(r.net)}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="rounded-xl border border-dashed border-hairline-strong bg-surface p-4 text-center text-sm text-secondary">
+          Ingen är rankad än den här veckan.
+        </p>
+      )}
+      {!inTop && (
+        <p className="flex items-center gap-3 rounded-xl border bg-surface px-4 py-2 font-semibold">
+          <span className="w-6 text-secondary">{you.qualified ? you.rank : "–"}</span>
+          <span className="flex-1 truncate">{you.username} (du)</span>
+          <span className="text-sm font-normal text-secondary">
+            {you.qualified ? `${you.duells} Duell` : `${you.duells}/${MIN_DUELLS} duells till du rankas`}
+          </span>
+          <span>{net(you.net)}</span>
+        </p>
+      )}
+    </section>
+  );
+}
