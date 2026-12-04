@@ -10,6 +10,7 @@ import { buildAchievementDefinitions, computeAchievementProgress } from "./achie
 import { createReservations, InsufficientDiamonds, TRADE_SOURCE, DUELL_SOURCE } from "./reservations.mjs";
 import { createDuells } from "./duell/duell.mjs";
 import { registerDuellRoutes } from "./duell/routes.mjs";
+import { createFavoriter, registerFavoriterRoutes } from "./favoriter.mjs";
 import { getMaintenance, setMaintenance, liftMaintenanceIfDue } from "./maintenance.mjs";
 import { LUCKA_COUNT, luckaDate, luckaDayOn, julkalenderProblems } from "./julkalender.mjs";
 
@@ -1696,12 +1697,20 @@ const stmtTradeById = db.prepare(`
 
 // ── User routes ───────────────────────────────────────────────────────────────
 
+const favoriter = createFavoriter({ db, clock });
+registerFavoriterRoutes(app, { authed, favoriter });
+
 app.get("/api/users/search", authed, (request, response) => {
   const q = String(request.query.q ?? "").trim();
   if (q.length < 2) { response.json([]); return; }
+  // Favoriter first (the Utmaning picker), then the rest.
   const users = db
-    .prepare("SELECT id, username FROM users WHERE username LIKE ? AND id != ? LIMIT 10")
-    .all(`%${q}%`, request.auth.userId);
+    .prepare(`SELECT u.id, u.username, (f.favorite_user_id IS NOT NULL) AS isFavorit
+      FROM users u LEFT JOIN favoriter f ON f.user_id = ? AND f.favorite_user_id = u.id
+      WHERE u.username LIKE ? AND u.id != ?
+      ORDER BY isFavorit DESC, u.username LIMIT 10`)
+    .all(request.auth.userId, `%${q}%`, request.auth.userId)
+    .map((u) => ({ ...u, isFavorit: !!u.isFavorit }));
   response.json(users);
 });
 
@@ -1747,6 +1756,7 @@ app.get("/api/users/:userId/profile", authed, (request, response) => {
     ownedCardIds,
     cardsForTrade,
     isSelf: user.id === request.auth.userId,
+    isFavorit: favoriter.has(request.auth.userId, user.id),
   });
 });
 
@@ -3896,6 +3906,7 @@ app.delete("/api/admin/users/:id", requireAdmin, (request, response) => {
 
     db.prepare("DELETE FROM owned_cards WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM kept_cards WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM favoriter WHERE user_id = ? OR favorite_user_id = ?").run(userId, userId);
     db.prepare("DELETE FROM chests WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM chest_slots WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM chest_type_slots WHERE user_id = ?").run(userId);

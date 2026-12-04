@@ -234,6 +234,17 @@ db.exec(`
   );
 `);
 
+// Favoriter: one row per bookmark, private to `user_id` (never exposed to
+// `favorite_user_id`). See server/favoriter.mjs.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS favoriter (
+    user_id          TEXT NOT NULL REFERENCES users(id),
+    favorite_user_id TEXT NOT NULL REFERENCES users(id),
+    created_at       TEXT NOT NULL,
+    PRIMARY KEY (user_id, favorite_user_id)
+  );
+`);
+
 // Weekly goals. Progress is kept per player, per goal, per week (week_start is
 // the Monday's Stockholm date). Rows from finished weeks are settled and
 // removed lazily, see settleWeeklyGoals in app.mjs.
