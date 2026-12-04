@@ -432,6 +432,8 @@ export type AdminDiamondFlowDay = {
   duellHeld: number;
   duellReleased: number;
   duellPayouts: number;
+  /** Botduell Diamonds paid out minus Diamonds the bot kept (created minus destroyed). */
+  botduellNet: number;
   /** Diamonds put into reservations and returned from them: their own line, neither earned nor spent. */
   held: number;
   released: number;
@@ -521,8 +523,23 @@ export type AdminDuellChallenge = {
   target: AdminDuellPlayer | null;
 };
 
-export async function fetchAdminDuells(): Promise<{ duells: AdminDuell[]; challenges: AdminDuellChallenge[] }> {
-  return adminRequest("/api/admin/duells", { method: "GET" });
+export async function fetchAdminDuells(kind?: "bot" | "player"): Promise<{ duells: AdminDuell[]; challenges: AdminDuellChallenge[] }> {
+  return adminRequest(`/api/admin/duells${kind ? `?kind=${kind}` : ""}`, { method: "GET" });
+}
+
+export type AdminDuelligan = {
+  weekStart: string;
+  weekEndsAt: string;
+  standings: { userId: string; username: string; rank: number | null; net: number; duells: number; excluded: boolean; banned: boolean }[];
+  par: { a: { userId: string; username: string }; b: { userId: string; username: string }; duells: number; netToA: number }[];
+};
+
+export async function fetchAdminDuelligan(): Promise<AdminDuelligan> {
+  return adminRequest("/api/admin/duelligan", { method: "GET" });
+}
+
+export async function setAdminDuelliganExclusion(userId: string, excluded: boolean): Promise<{ ok: true }> {
+  return adminRequest(`/api/admin/duelligan/exclusions/${userId}`, { method: excluded ? "POST" : "DELETE" });
 }
 
 export async function cancelAdminDuell(id: string): Promise<{ ok: true }> {

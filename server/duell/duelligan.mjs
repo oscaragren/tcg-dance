@@ -48,6 +48,10 @@ const DEFAULT_PRIZE = { diamonds: 75, chestType: null, packs: 0 };
 const prizeFor = (rank) => PRIZES.find((p) => p.rank === rank) ?? DEFAULT_PRIZE;
 const MAX_CATCH_UP_WEEKS = 4;
 
+export class AdminError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
 export class PrizeError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -64,6 +68,7 @@ export function createDuelligan({ db, clock, grants, newId = () => crypto.random
        AND finished_at >= ? AND finished_at < ?`,
   );
   const users = db.prepare("SELECT id, username, banned_until FROM users");
+  const excludedIn = db.prepare("SELECT user_id FROM duelligan_exclusions WHERE week_start = ?");
 
   /** Every player's tally for a week, ranked among the qualified; bans are judged at `asOf`. */
   function rankWeek({ start, end }, asOf) {
@@ -78,14 +83,15 @@ export function createDuelligan({ db, clock, grants, newId = () => crypto.random
       add(d.a, sign * d.insats);
       add(d.b, -sign * d.insats);
     }
+    const excluded = new Set(excludedIn.all(new Date(start).toISOString()).map((r) => r.user_id));
     const rows = [];
     const all = new Map();
     for (const u of users.all()) {
       const t = tally.get(u.id) ?? { net: 0, duells: 0 };
-      const row = { userId: u.id, username: u.username, net: t.net, duells: t.duells };
+      const banned = Boolean(u.banned_until && Date.parse(u.banned_until) > asOf);
+      const row = { userId: u.id, username: u.username, net: t.net, duells: t.duells, banned, excluded: excluded.has(u.id) };
       all.set(u.id, row);
-      const banned = u.banned_until && Date.parse(u.banned_until) > asOf;
-      if (!banned && t.duells >= QUALIFYING_DUELLS) rows.push(row);
+      if (!banned && !row.excluded && t.duells >= QUALIFYING_DUELLS) rows.push(row);
     }
     rows.sort((x, y) => y.net - x.net || x.username.localeCompare(y.username, "sv"));
     rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].net === r.net ? rows[i - 1].rank : i + 1; });
@@ -110,6 +116,43 @@ export function createDuelligan({ db, clock, grants, newId = () => crypto.random
       weekEndsAt: new Date(week.end).toISOString(),
       lastWeek: lastWeek(week),
     };
+  }
+
+  /** Admin: every player with a Duell this week, ranked or not, and the Par table of pairs playing each other 3+ times. */
+  function adminOverview() {
+    const now = clock.now();
+    const week = weekBounds(now);
+    const { rows, all } = rankWeek(week, now);
+    const rank = new Map(rows.map((r) => [r.userId, r.rank]));
+    const standings = [...all.values()]
+      .filter((r) => r.duells > 0 || r.excluded)
+      .map((r) => ({ userId: r.userId, username: r.username, rank: rank.get(r.userId) ?? null, net: r.net, duells: r.duells, excluded: r.excluded, banned: r.banned }))
+      .sort((x, y) => (x.rank ?? Infinity) - (y.rank ?? Infinity) || y.net - x.net || x.username.localeCompare(y.username, "sv"));
+    const pairs = new Map();
+    for (const d of finishedInWeek.all(...COUNTED_STATUSES, new Date(week.start).toISOString(), new Date(week.end).toISOString())) {
+      const [lo, hi] = d.a < d.b ? [d.a, d.b] : [d.b, d.a];
+      const p = pairs.get(`${lo}|${hi}`) ?? { lo, hi, duells: 0, netToLo: 0 };
+      const sign = d.result === "challenger" ? 1 : d.result === "opponent" ? -1 : 0;
+      p.duells += 1;
+      p.netToLo += (d.a === lo ? sign : -sign) * d.insats;
+      pairs.set(`${lo}|${hi}`, p);
+    }
+    const par = [...pairs.values()].filter((p) => p.duells >= QUALIFYING_DUELLS)
+      .map((p) => ({
+        a: { userId: p.lo, username: all.get(p.lo).username }, b: { userId: p.hi, username: all.get(p.hi).username },
+        duells: p.duells, netToA: p.netToLo,
+      }))
+      .sort((x, y) => y.duells - x.duells || Math.abs(y.netToA) - Math.abs(x.netToA));
+    return { weekStart: new Date(week.start).toISOString(), weekEndsAt: new Date(week.end).toISOString(), standings, par };
+  }
+
+  /** Leaves a player out of this week's prizes (or lets them back in). Nothing else changes: no Diamonds move. */
+  function setExcluded(userId, excluded) {
+    if (!db.prepare("SELECT 1 FROM users WHERE id = ?").get(userId)) throw new AdminError(404, "Användaren hittades inte.");
+    const weekStart = new Date(weekBounds(clock.now()).start).toISOString();
+    if (settledWeek.get(weekStart)) throw new AdminError(409, "Veckan är redan utbetald.");
+    if (excluded) db.prepare("INSERT OR IGNORE INTO duelligan_exclusions (week_start, user_id) VALUES (?, ?)").run(weekStart, userId);
+    else db.prepare("DELETE FROM duelligan_exclusions WHERE week_start = ? AND user_id = ?").run(weekStart, userId);
   }
 
   const settledWeek = db.prepare("SELECT * FROM duelligan_weeks WHERE week_start = ?");
@@ -202,5 +245,5 @@ export function createDuelligan({ db, clock, grants, newId = () => crypto.random
     return { cards, prize: view(owned(userId, id)) };
   }
 
-  return { standings, settle, pending, collect, openPack };
+  return { standings, settle, pending, collect, openPack, adminOverview, setExcluded };
 }

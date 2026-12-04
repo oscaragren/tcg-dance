@@ -4,6 +4,9 @@ import {
   cancelAdminChallenge,
   cancelAdminDuell,
   fetchAdminDuells,
+  fetchAdminDuelligan,
+  setAdminDuelliganExclusion,
+  type AdminDuelligan,
   type AdminDuell,
   type AdminDuellChallenge,
 } from "../../utils/adminApi";
@@ -20,8 +23,12 @@ export function AdminDuells() {
   const [data, setData] = useState<{ duells: AdminDuell[]; challenges: AdminDuellChallenge[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = () => fetchAdminDuells().then(setData).catch((e) => setError(e instanceof Error ? e.message : "Kunde inte ladda."));
-  useEffect(() => { void load(); }, []);
+  const [kind, setKind] = useState<"" | "bot" | "player">("");
+  const [league, setLeague] = useState<AdminDuelligan | null>(null);
+
+  const load = () => Promise.all([fetchAdminDuells(kind || undefined), fetchAdminDuelligan()])
+    .then(([d, l]) => { setData(d); setLeague(l); }).catch((e) => setError(e instanceof Error ? e.message : "Kunde inte ladda."));
+  useEffect(() => { void load(); }, [kind]);
 
   const run = (action: () => Promise<unknown>, question: string) => {
     if (!window.confirm(question)) return;
@@ -33,6 +40,45 @@ export function AdminDuells() {
   return (
     <div className="space-y-6 pt-2">
       {error && <p className="text-sm text-danger">{error}</p>}
+      {league && (
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">Duelligan, veckan slutar {when(league.weekEndsAt)}</h3>
+          <div className="rounded-xl border bg-surface overflow-x-auto max-h-[420px] overflow-y-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-raised text-secondary sticky top-0">
+                <tr><th className="text-left px-4 py-2">Plats</th><th className="text-left px-4 py-2">Spelare</th><th className="text-right px-4 py-2">Duells</th><th className="text-right px-4 py-2">Netto 💎</th><th /></tr>
+              </thead>
+              <tbody className="divide-y">
+                {league.standings.map((r) => (
+                  <tr key={r.userId}>
+                    <td className="px-4 py-2">{r.rank ?? "–"}</td>
+                    <td className="px-4 py-2">{r.username}{r.banned ? " (avstängd)" : ""}{r.excluded ? " (utesluten)" : ""}</td>
+                    <td className="text-right px-4 py-2">{r.duells}</td>
+                    <td className="text-right px-4 py-2">{r.net}</td>
+                    <td className="px-4 py-2 text-right">
+                      <Button variant="outline" onClick={() => run(() => setAdminDuelliganExclusion(r.userId, !r.excluded), r.excluded ? `Släpp in ${r.username} i veckans priser igen?` : `Utesluta ${r.username} från veckans priser?`)}>
+                        {r.excluded ? "Ta bort uteslutning" : "Uteslut"}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <h4 className="text-sm font-semibold pt-2">Par (3+ Duells mot varandra denna vecka)</h4>
+          {league.par.length === 0 ? (
+            <p className="text-sm text-secondary rounded-xl border bg-surface p-4">Inga par.</p>
+          ) : (
+            <ul className="text-sm divide-y rounded-xl border bg-surface">
+              {league.par.map((p) => (
+                <li key={`${p.a.userId}-${p.b.userId}`} className="px-4 py-2">
+                  {p.a.username} och {p.b.username} · {p.duells} Duells · {p.a.username} netto {p.netToA > 0 ? "+" : ""}{p.netToA} 💎
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Utmaningar ({data.challenges.length})</h3>
         {data.challenges.length === 0 ? (
@@ -54,6 +100,11 @@ export function AdminDuells() {
       </section>
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Duells ({data.duells.length})</h3>
+        <select className="rounded-lg border bg-surface px-2 py-1 text-sm" value={kind} onChange={(e) => setKind(e.target.value as "" | "bot" | "player")}>
+          <option value="">Alla</option>
+          <option value="player">Spelare</option>
+          <option value="bot">Botduell</option>
+        </select>
         {data.duells.length === 0 ? (
           <p className="text-sm text-secondary rounded-xl border bg-surface p-4">Inga Duells ännu.</p>
         ) : (

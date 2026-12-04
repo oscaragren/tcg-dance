@@ -212,14 +212,15 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
   const adminChallenges = db.prepare("SELECT * FROM duells WHERE status = 'pending' ORDER BY created_at DESC, id");
 
   /** Every Duell that has started (in progress, finished, cancelled) and every unanswered challenge, newest first. */
-  function adminList() {
-    const duells = adminDuells.all().map((r) => ({
+  function adminList(kind) {
+    const keep = (r) => kind === "bot" ? r.is_bot === 1 : kind === "player" ? r.is_bot !== 1 : true;
+    const duells = adminDuells.all().filter(keep).map((r) => ({
       id: r.id, status: r.status, insats: r.insats, bot: r.is_bot === 1,
       challenger: who(r, r.challenger_user_id), opponent: who(r, r.opponent_user_id),
       winner: r.result === "challenger" ? who(r, r.challenger_user_id) : r.result === "opponent" ? who(r, r.opponent_user_id) : null,
       result: r.result, createdAt: r.created_at, startedAt: r.started_at, finishedAt: r.finished_at,
     }));
-    const challenges = adminChallenges.all().filter((r) => !r.is_bot).map((r) => ({
+    const challenges = kind === "bot" ? [] : adminChallenges.all().filter((r) => !r.is_bot).map((r) => ({
       id: r.id, kind: r.opponent_user_id ? "directed" : "open", insats: r.insats, createdAt: r.created_at,
       creator: user(r.challenger_user_id), target: r.opponent_user_id ? user(r.opponent_user_id) : null,
     }));

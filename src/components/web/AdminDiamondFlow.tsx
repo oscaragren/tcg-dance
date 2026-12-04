@@ -99,6 +99,7 @@ export function AdminDiamondFlowPanel() {
               <th className="text-right px-3 py-2">Duell reserverat**</th>
               <th className="text-right px-3 py-2">Duell frisläppt**</th>
               <th className="text-right px-3 py-2">Duellvinster*</th>
+              <th className="text-right px-3 py-2">Botduell netto***</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -114,6 +115,7 @@ export function AdminDiamondFlowPanel() {
               <td className="text-right px-3 py-2">{num(flow.totals.duellHeld)}</td>
               <td className="text-right px-3 py-2">{num(flow.totals.duellReleased)}</td>
               <td className="text-right px-3 py-2">{num(flow.totals.duellPayouts)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.botduellNet)}</td>
             </tr>
             {rows.map((d) => (
               <tr key={d.date}>
@@ -133,6 +135,7 @@ export function AdminDiamondFlowPanel() {
                 <td className="text-right px-3 py-2">{num(d.duellHeld)}</td>
                 <td className="text-right px-3 py-2">{num(d.duellReleased)}</td>
                 <td className="text-right px-3 py-2">{num(d.duellPayouts)}</td>
+                <td className="text-right px-3 py-2">{num(d.botduellNet)}</td>
               </tr>
             ))}
           </tbody>
@@ -140,6 +143,9 @@ export function AdminDiamondFlowPanel() {
       </div>
       <p className="text-xs text-secondary">
         * Diamanter som flyttats mellan spelare i byten respektive Duellvinster (förlorarens Insats till vinnaren). De skapas eller förstörs inte och räknas därför inte som intjänade eller spenderade.
+      </p>
+      <p className="text-xs text-secondary">
+        *** Botduell: utbetalda Diamanter (vinster) minus Diamanter som botten behöll (förluster). Visar om 12 💎-utbetalningen behöver justeras.
       </p>
       <p className="text-xs text-secondary">
         ** Reserverade diamanter: lämnat en spelares saldo för ett byte respektive en Duell eller utmaning (egna kolumner) och kommit tillbaka. Räknas inte som intjänade eller spenderade.
