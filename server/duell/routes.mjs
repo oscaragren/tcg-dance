@@ -18,10 +18,15 @@ export function registerDuellRoutes(app, { authed, duells, duelligan, creditDiam
 
   app.get("/api/duell", authed, route((req) => ok(duells.overview(req.auth.userId))));
 
+  // Cheap poll for the Duell tab badge.
+  app.get("/api/duell/badge", authed, route((req) => ok({ count: duells.badge(req.auth.userId) })));
+
   app.post("/api/duell/challenges", authed, route((req) =>
     ({ status: 201, body: duells.challenge(req.auth.userId, {
       opponentUserId: req.body?.opponentUserId, insats: req.body?.insats,
     }) })));
+
+  app.post("/api/duell/botduell", authed, route((req) => ({ status: 201, body: duells.startBotduell(req.auth.userId) })));
 
   for (const verb of ["accept", "decline", "cancel"]) {
     app.post(`/api/duell/challenges/:id/${verb}`, authed, route((req) => {

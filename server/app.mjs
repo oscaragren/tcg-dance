@@ -469,7 +469,7 @@ function requireNotBanned(request, response, next) {
 const reservations = createReservations({ db, clock, logEvent: logGameEvent });
 
 // Expiry is applied whenever someone uses the game (see settleExpiredTrades).
-function settleExpiredTradesOnUse(_request, _response, next) { settleExpiredTrades(); next(); }
+function settleExpiredTradesOnUse(_request, _response, next) { settleExpired(); next(); }
 
 const authed = [requireAuth, requireCompleteProfile, requireNotBanned, settleExpiredTradesOnUse];
 
@@ -841,6 +841,9 @@ const settleDuelligan = () => {
   if (getMaintenance(db).on) return; // the prizes wait for the game to reopen
   try { duelligan.settle(); } catch (err) { console.error("Duelligan payout failed:", err); }
 };
+
+// Everything with a deadline: Trades (7 days) and Duells (24 h per round, 48 h per Utmaning).
+function settleExpired() { settleExpiredTrades(); duells.settleExpired(); }
 
 // Reserverade diamanter: every open reservation and what it is for.
 app.get("/api/game/reserved-diamonds", authed, (request, response) => {
@@ -3640,11 +3643,11 @@ const DIAMOND_TARGET_PER_ACTIVE_PLAYER = 300;
 const FLOW_SOURCE_BY_TYPE = {
   daily: "daily", streak_bonus: "streak", weekly_goal: "weeklyGoals", achievement: "achievements",
   chest_open: "chestPayouts", event_gift: "eventGifts", admin_grant: "adminGrants", starter_step: "starterRewards", comeback_gift: "comebackGifts",
-  lucka: "julkalender", duelligan: "duelligan",
+  lucka: "julkalender", duelligan: "duelligan", botduell_created: "botduellPayouts",
 };
 // Held/released Diamonds are neither earned nor spent: their own line.
 const FLOW_HELD_TYPES = { diamonds_held: "held", diamonds_released: "released" };
-const FLOW_SINK_BY_TYPE = { pack: "packs", chest_buy: "chests", slot_buy: "slots" };
+const FLOW_SINK_BY_TYPE = { pack: "packs", chest_buy: "chests", slot_buy: "slots", botduell_kept: "botduellKept" };
 
 // Per Stockholm day: every Diamond source and sink, Diamonds earned per active
 // player against the target, and Diamonds moved in Trades (kept apart: a Trade
@@ -4326,7 +4329,7 @@ function startBackgroundJobs() {
     setInterval(() => applyEventChestCaps(), 60 * 1000).unref(),
     setInterval(() => { try { startDueEvents(); } catch (err) { console.error(err); } }, 60 * 1000).unref(),
     setInterval(settleWeeklyGoals, 60 * 1000).unref(),
-    setInterval(() => { try { settleExpiredTrades(); } catch (err) { console.error(err); } }, 60 * 1000).unref(),
+    setInterval(() => { try { settleExpired(); } catch (err) { console.error(err); } }, 60 * 1000).unref(),
     setInterval(settleDuelligan, 60 * 1000).unref(),
     setInterval(clearOldTradeHistory, TRADE_CLEANUP_INTERVAL_MS).unref(),
   ];
@@ -4357,5 +4360,5 @@ function runRelaunchMigrationNow(options) {
   }, options);
 }
 
-return { app, startBackgroundJobs, runRelaunchMigration: runRelaunchMigrationNow, sweep() { settleExpiredTrades(); settleDuelligan(); }, holdPendingTrades };
+return { app, startBackgroundJobs, runRelaunchMigration: runRelaunchMigrationNow, sweep() { settleExpired(); settleDuelligan(); }, holdPendingTrades };
 }

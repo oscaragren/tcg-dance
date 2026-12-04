@@ -173,7 +173,8 @@ db.exec(`
   -- 'chest_open' (diamonds won, quantity = cards won), 'admin_grant' (manual grant, with reason),
   -- 'trade_diamonds' (Diamonds moved between players in an accepted Trade; neither earned nor spent),
   -- 'diamonds_held' / 'diamonds_released' (Diamonds put into or returned from a reservation; neither earned nor spent),
-  -- 'duell_diamonds' (an Insats moving from the Duell's loser to its winner; neither earned nor spent).
+  -- 'duell_diamonds' (an Insats moving from the Duell's loser to its winner; neither earned nor spent),
+  -- 'botduell_created' (the 2 Diamonds a won Botduell pays on top of the Insats) and 'botduell_kept' (a lost Botduell's Insats, kept by the bar).
   CREATE TABLE IF NOT EXISTS game_events (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id        TEXT NOT NULL REFERENCES users(id),
@@ -219,7 +220,9 @@ db.exec(`
     started_at       TEXT,
     finished_at      TEXT,
     poang_order      TEXT,
-    result           TEXT
+    result           TEXT,
+    -- 1 for a Botduell (opponent_user_id is NULL then, like an unstarted Öppen utmaning, so this is the explicit marker).
+    is_bot           INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS idx_duells_challenger ON duells(challenger_user_id);
   CREATE INDEX IF NOT EXISTS idx_duells_opponent ON duells(opponent_user_id);
@@ -233,6 +236,10 @@ db.exec(`
     PRIMARY KEY (duell_id, round_no)
   );
 `);
+
+if (db.prepare("SELECT COUNT(*) as n FROM pragma_table_info('duells') WHERE name = 'is_bot'").get().n === 0) {
+  db.exec("ALTER TABLE duells ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0");
+}
 
 // Favoriter: one row per bookmark, private to `user_id` (never exposed to
 // `favorite_user_id`). See server/favoriter.mjs.

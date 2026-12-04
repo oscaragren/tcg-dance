@@ -269,13 +269,119 @@ test("every Duell is zero-sum: total Diamonds incl. reserved never change", asyn
   assert.equal(await total(), before);
 });
 
-test("the Duell tab badge counts incoming Utmaningar plus Duells waiting on the player's move", async () => {
-  assert.equal((await overview(bob)).badge, 0);
+const badge = async (p) => {
+  const res = await t.request("GET", "/api/duell/badge", { cookie: p.cookie });
+  assert.equal(res.status, 200);
+  return res.body.count;
+};
+
+test("the badge endpoint requires login", async () => {
+  assert.equal((await t.request("GET", "/api/duell/badge")).status, 401);
+});
+
+test("the badge counts incoming Utmaningar plus Duells waiting on the player's move", async () => {
+  assert.equal(await badge(bob), 0);
   await challenge(carol, bob, 5);
-  assert.equal((await overview(bob)).badge, 1);
+  assert.equal(await badge(bob), 1);
   const id = await startDuell(5);
-  assert.equal((await overview(bob)).badge, 2);
+  assert.equal(await badge(bob), 2);
   await play(bob, id, 1);
-  assert.equal((await overview(bob)).badge, 1);
-  assert.equal((await overview(alice)).badge, 1);
+  assert.equal(await badge(bob), 1);
+  assert.equal(await badge(alice), 1);
+  await play(alice, id, 2);
+  // Round 1 resolved; round 2 is waiting on both players again.
+  assert.equal(await badge(alice), 1);
+  assert.equal(await badge(bob), 2);
+  await play(alice, id, 3);
+  assert.equal(await badge(alice), 0);
+});
+
+test("an Utmaning stops counting once it is declined or cancelled; the sender never counts it", async () => {
+  const first = (await challenge(alice, bob, 5)).body.duellId;
+  assert.equal(await badge(alice), 0);
+  assert.equal(await badge(bob), 1);
+  await act(bob, first, "decline");
+  assert.equal(await badge(bob), 0);
+  const second = (await challenge(alice, bob, 5)).body.duellId;
+  assert.equal(await badge(bob), 1);
+  await act(alice, second, "cancel");
+  assert.equal(await badge(bob), 0);
+});
+
+test("Duells never show up in Väntar på dig", async () => {
+  const types = async (p) => (await t.request("GET", "/api/game/waiting", { cookie: p.cookie })).body.items.map((i) => i.type);
+  const before = await types(bob);
+  await challenge(carol, bob, 5);
+  await startDuell(5);
+  assert.deepEqual(await types(bob), before);
+  assert.equal(await badge(bob), 2);
+});
+
+// ── Deadlines (#68) ──────────────────────────────────────────────────────────
+const HOUR = 60 * 60 * 1000;
+
+test("a player who has not played 24 hours after the round started loses the Duell and the opponent gets both Insatser", async () => {
+  const id = await startDuell(50);
+  assert.equal((await play(alice, id, 3)).status, 200);
+  t.clock.advance(24 * HOUR);
+  const v = (await view(alice, id)).body;
+  assert.equal(v.status, "finished");
+  assert.deepEqual(v.result, { outcome: "won", diamonds: 50 });
+  assert.deepEqual(await balance(alice), [550, 0]);
+  assert.deepEqual(await balance(bob), [450, 0]);
+  assert.equal((await play(bob, id, 1)).status, 409);
+});
+
+test("playing just before the deadline still counts", async () => {
+  const id = await startDuell(50);
+  t.clock.advance(24 * HOUR - 1000);
+  assert.equal((await play(alice, id, 3)).status, 200);
+  assert.equal((await play(bob, id, 2)).status, 200);
+  const v = (await view(bob, id)).body;
+  assert.equal(v.status, "active");
+  assert.equal(v.round, 2);
+});
+
+test("each round gets a fresh 24 hours and the view shows the deadline and whether the opponent has played", async () => {
+  const id = await startDuell(50);
+  t.clock.advance(10 * HOUR);
+  await playRounds(id, [[3, 2]]);
+  t.clock.advance(23 * HOUR);
+  const v = (await view(bob, id)).body;
+  assert.equal(v.status, "active");
+  assert.equal(v.deadline, new Date(t.clock.now() + 1 * HOUR).toISOString());
+  assert.equal(v.opponentPlayed, false);
+  assert.equal(v.opponentSpelkort, undefined);
+});
+
+test("if both players miss the same deadline the Duell is a draw and both Insatser are refunded", async () => {
+  const id = await startDuell(50);
+  t.clock.advance(24 * HOUR);
+  t.sweep();
+  const v = (await view(bob, id)).body;
+  assert.equal(v.status, "finished");
+  assert.deepEqual(v.result, { outcome: "draw", diamonds: 0 });
+  assert.deepEqual(await balance(alice), [500, 0]);
+  assert.deepEqual(await balance(bob), [500, 0]);
+});
+
+test("an Utmaning unanswered for 48 hours expires and the sender's Insats is refunded", async () => {
+  const { body } = await challenge(alice, bob, 50);
+  t.clock.advance(48 * HOUR - 1000);
+  assert.equal((await overview(bob)).incoming.length, 1);
+  t.clock.advance(1000);
+  assert.equal((await act(bob, body.duellId, "accept")).status, 409);
+  assert.equal((await view(alice, body.duellId)).body.status, "expired");
+  assert.deepEqual(await balance(alice), [500, 0]);
+  assert.equal((await overview(bob)).incoming.length, 0);
+});
+
+test("the background sweep settles expired Duells for players who never return", async () => {
+  const { body } = await challenge(alice, bob, 50);
+  const id = await startDuell(60);
+  t.clock.advance(48 * HOUR);
+  t.sweep();
+  assert.deepEqual(await balance(alice), [500, 0]);
+  assert.equal(t.db.prepare("SELECT status FROM duells WHERE id = ?").get(body.duellId).status, "expired");
+  assert.equal(t.db.prepare("SELECT status FROM duells WHERE id = ?").get(id).status, "finished");
 });

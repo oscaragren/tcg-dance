@@ -19,16 +19,19 @@ const SOURCES: { key: keyof AdminDiamondFlowDay["sources"]; label: string }[] = 
   { key: "comebackGifts", label: "Comeback" },
   { key: "julkalender", label: "Julkalender" },
   { key: "adminGrants", label: "Admin-gåvor" },
+  { key: "duelligan", label: "Duelligan-priser" },
+  { key: "botduellPayouts", label: "Botduell-vinster" },
 ];
 const SINKS: { key: keyof AdminDiamondFlowDay["sinks"]; label: string }[] = [
   { key: "packs", label: "Packs" },
   { key: "chests", label: "Kistor" },
   { key: "slots", label: "Platser" },
+  { key: "botduellKept", label: "Botduell-förluster" },
 ];
 
 const HISTORY_LABEL: Record<string, string> = {
   daily: "Daglig", streak_bonus: "Streak", weekly_goal: "Veckomål", achievement: "Achievement",
-  chest_open: "Kistutbetalning", event_gift: "Eventgåva", admin_grant: "Admin-gåva", starter_step: "Kom igång", comeback_gift: "Comeback",
+  chest_open: "Kistutbetalning", event_gift: "Eventgåva", admin_grant: "Admin-gåva", starter_step: "Kom igång", comeback_gift: "Comeback", duelligan: "Duelligan",
   pack: "Pack", chest_buy: "Kista", slot_buy: "Kistplats", trade_diamonds: "Byte (gav bort)",
   diamonds_held: "Reserverade", diamonds_released: "Frisläppta",
 };

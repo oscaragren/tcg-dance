@@ -46,6 +46,8 @@ export type DuellView = {
   spelkort: SpelkortDef[];
   round: number | null;
   poangkort: number | null;
+  /** ISO time the current round must be played by; null when not active. */
+  deadline: string | null;
   youPlayed: boolean;
   opponentPlayed: boolean;
   yourHand: HandCard[];

@@ -60,7 +60,7 @@ export class PrizeError extends Error {
 export function createDuelligan({ db, clock, grants, newId = () => crypto.randomUUID() }) {
   const finishedInWeek = db.prepare(
     `SELECT challenger_user_id AS a, opponent_user_id AS b, insats, result FROM duells
-     WHERE status IN (${COUNTED_STATUSES.map(() => "?").join(",")}) AND opponent_user_id IS NOT NULL
+     WHERE status IN (${COUNTED_STATUSES.map(() => "?").join(",")}) AND opponent_user_id IS NOT NULL AND is_bot = 0
        AND finished_at >= ? AND finished_at < ?`,
   );
   const users = db.prepare("SELECT id, username, banned_until FROM users");

@@ -9,6 +9,14 @@ const POLL_MS = 15_000;
 /** Spelkort label for a rank, from the server's one shared definition. */
 const labelOf = (view: DuellView, rank: number) => view.spelkort.find((s) => s.rank === rank)?.label ?? "?";
 
+/** "23 t 12 min" until `iso`; re-rendered every 30 s by the caller's tick. */
+function timeLeft(iso: string, now: number) {
+  const ms = Date.parse(iso) - now;
+  if (ms <= 0) return "Tiden är ute";
+  const minutes = Math.floor(ms / 60_000);
+  return `${Math.floor(minutes / 60)} t ${minutes % 60} min kvar`;
+}
+
 function Hand({ title, hand, onPlay, disabled }: { title: string; hand: HandCard[]; onPlay?: (rank: number) => void; disabled?: boolean }) {
   return (
     <div>
@@ -36,6 +44,12 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
   const { id = "" } = useParams();
   const [view, setView] = useState<DuellView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const load = useCallback(() => {
     fetchDuell(id).then(setView).catch((e) => setError(e instanceof Error ? e.message : "Kunde inte ladda Duellen."));
@@ -71,6 +85,7 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
         <div className="rounded-xl border bg-surface p-4 text-center">
           <p className="text-sm text-secondary">Runda {view.round} av 5 · Poängkort</p>
           <p className="font-display text-5xl font-bold" aria-label={`Poängkort ${view.poangkort}`}>{view.poangkort}</p>
+          {view.deadline && <p className="mt-1 text-sm" aria-label="Tid kvar">{timeLeft(view.deadline, now)}</p>}
           <p className="mt-2 text-sm text-secondary">
             {view.youPlayed ? "Du har spelat. Väntar på motståndaren." : view.opponentPlayed ? "Motståndaren har spelat. Din tur." : "Välj ett Spelkort."}
           </p>
