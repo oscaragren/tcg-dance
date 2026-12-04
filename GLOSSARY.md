@@ -95,7 +95,7 @@ One of the five face-up cards, worth 1 to 5 points, that decide what each round 
 _Avoid_: Prize card, worth card
 
 **Insats**:
-The Diamonds each player puts into a Duell, at least 5 and with no upper limit. They leave the player's balance as soon as they create or accept an Öppen utmaning or Utmaning, and come back if it is cancelled, declined or expires. A Duell is zero-sum: no Diamonds are created or destroyed, they only move from loser to winner.
+The Diamonds each player puts into a Duell: at least 5 and with no upper limit against another player, always 10 in a Botduell. They leave the player's balance as soon as they create or accept an Öppen utmaning or Utmaning, and come back if it is cancelled, declined or expires. A Duell between players is zero-sum: no Diamonds are created or destroyed, they only move from loser to winner.
 _Avoid_: Bet, wager, pot
 
 **Öppen utmaning**:
@@ -105,6 +105,14 @@ _Avoid_: Lobby, open game, listing
 **Utmaning**:
 An offer of a Duell at a chosen Insats sent to one specific player, who accepts or declines it. It expires after 48 hours unanswered.
 _Avoid_: Challenge request, invite
+
+**Botduell**:
+A Duell against the bar's bot instead of another player, at a fixed Insats of 10 Diamonds. The bot picks its Spelkort at random and plays at once. A win pays back 12 Diamonds, a draw gives the Insats back, and a loss keeps it. Unlike a Duell between players it is not zero-sum, and it never counts towards Duelligan.
+_Avoid_: AI game, practice match
+
+**Duelligan**:
+The weekly ranking of players by net Diamonds won in Duells against other players (Insatser won minus Insatser lost), counting each Duell in the week it finishes. Botduells don't count. Only players with at least 3 finished Duells that week are ranked, players still tied share the rank, and the top 10 win prizes when the week ends on Sunday at 22:00 Swedish time.
+_Avoid_: Topplista (that is the Card ranking), leaderboard, league table
 
 **Favorit**:
 A player someone has bookmarked so they are easy to find and challenge. It is one-way and private: the other player is not told and does not have to agree.
