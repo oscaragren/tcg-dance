@@ -62,6 +62,9 @@ app.use("/api", (request, response, next) => {
   response.status(503).json({ maintenance: true, message: "Vi uppdaterar", reopensAt: m.reopensAt, note: m.note });
 });
 
+// Duelligan prizes settle lazily whenever someone uses the game (and on the sweep).
+app.use("/api", (_request, _response, next) => { settleDuelligan(); next(); });
+
 // Re-check Top-ups after any request that can change the Card pool (see Top-ups below).
 app.use("/api", (request, response, next) => {
   try { startDueEvents(); } catch (err) { console.error(err); }
@@ -810,8 +813,34 @@ function reservationLabel(userId, r) {
 // ── Duell ─────────────────────────────────────────────────────────────────────
 // Rules, state and payouts live in server/duell/; this only wires it in.
 const duells = createDuells({ db, clock, random, reservations, ensurePlayerState });
-const duelligan = createDuelligan({ db, clock });
-registerDuellRoutes(app, { authed, duells, duelligan });
+const duelligan = createDuelligan({
+  db, clock,
+  grants: {
+    openChest(userId, type) {
+      const { diamonds, cardIds } = openChestNow(userId, type);
+      logGameEvent(userId, "duelligan", { quantity: cardIds.length, diamonds, reason: `chest:${type}` });
+      return { diamonds, cards: cardIds.map((id) => cardById.get(id)).filter(Boolean) };
+    },
+    openPack(userId, collectionId) {
+      const cards = openPackCards(collectionsMap.get(collectionId).pack, collectionId);
+      receivePacks(userId, collectionId, 1, cards, 0);
+      return cards;
+    },
+    packCollectionIds: () => collections.filter((c) => isPackOnSale(c.pack)).map((c) => c.id),
+  },
+});
+registerDuellRoutes(app, {
+  authed, duells, duelligan,
+  creditDiamonds(userId, amount) {
+    ensurePlayerState(userId);
+    db.prepare("UPDATE player_state SET diamonds = diamonds + ? WHERE user_id = ?").run(amount, userId);
+    logGameEvent(userId, "duelligan", { diamonds: amount, reason: "prize" });
+  },
+});
+const settleDuelligan = () => {
+  if (getMaintenance(db).on) return; // the prizes wait for the game to reopen
+  try { duelligan.settle(); } catch (err) { console.error("Duelligan payout failed:", err); }
+};
 
 // Reserverade diamanter: every open reservation and what it is for.
 app.get("/api/game/reserved-diamonds", authed, (request, response) => {
@@ -2588,6 +2617,8 @@ app.get("/api/game/waiting", authed, (request, response) => {
     items.push({ type: "event_gift", id: running.id, label: running.label, gift: running.gift });
   }
 
+  for (const prize of duelligan.pending(userId)) items.push({ type: "duelligan_prize", id: prize.id, prize });
+
   if (buildStateResponse(userId).canClaimDailyDiamonds) {
     items.push({ type: "daily", id: "daily", diamonds: dailyDiamondsNow() });
   }
@@ -3174,6 +3205,23 @@ app.post("/api/game/julkalender/:day/open", authed, (request, response) => {
   });
 });
 
+// Pays a Chest out on the spot (no wait, no Chest slot) from the current table,
+// with no Event multiplier. Call inside a transaction.
+function openChestNow(userId, chestType) {
+  const diamonds = rollDiamonds(chestPayout(chestType));
+  const cardIds = [];
+  for (const roll of CHEST_TYPES[chestType].cardRolls) {
+    if (random() >= roll.chance) continue;
+    const cardId = drawCardOfRarityTx(roll.rarity);
+    if (cardId) cardIds.push(cardId);
+  }
+  db.prepare("UPDATE player_state SET diamonds = diamonds + ? WHERE user_id = ?").run(diamonds, userId);
+  let newCards = 0;
+  for (const cardId of cardIds) if (grantCard(userId, cardId)) newCards += 1;
+  addWeeklyGoalProgress(userId, "newCards", newCards);
+  return { diamonds, cardIds };
+}
+
 // Opens the Chest or Pack a Lucka gave. Works any time after the Lucka was opened.
 app.post("/api/game/julkalender/:year/:day/claim", authed, (request, response) => {
   const userId = request.auth.userId;
@@ -3187,9 +3235,7 @@ app.post("/api/game/julkalender/:year/:day/claim", authed, (request, response) =
   let diamonds = 0;
   let cardIds = [];
   if (reward.type === "chest") {
-    const config = CHEST_TYPES[reward.chestType];
-    if (!config) { response.status(400).json({ message: "Okänd kista." }); return; }
-    diamonds = rollDiamonds(chestPayout(reward.chestType));
+    if (!CHEST_TYPES[reward.chestType]) { response.status(400).json({ message: "Okänd kista." }); return; }
   } else if (reward.type === "pack") {
     if (!collectionsMap.get(reward.collectionId)?.pack) {
       response.status(409).json({ message: "Packet är inte tillgängligt än." });
@@ -3209,15 +3255,7 @@ app.post("/api/game/julkalender/:year/:day/claim", authed, (request, response) =
       if (info.changes === 0) throw new Error("Den är redan öppnad.");
 
       if (reward.type === "chest") {
-        for (const roll of CHEST_TYPES[reward.chestType].cardRolls) {
-          if (random() >= roll.chance) continue;
-          const cardId = drawCardOfRarityTx(roll.rarity);
-          if (cardId) cardIds.push(cardId);
-        }
-        db.prepare("UPDATE player_state SET diamonds = diamonds + ? WHERE user_id = ?").run(diamonds, userId);
-        let newCards = 0;
-        for (const cardId of cardIds) if (grantCard(userId, cardId)) newCards += 1;
-        addWeeklyGoalProgress(userId, "newCards", newCards);
+        ({ diamonds, cardIds } = openChestNow(userId, reward.chestType));
       } else {
         const collection = collectionsMap.get(reward.collectionId);
         cardIds = openPackCards(collection.pack, reward.collectionId).map((c) => c.id);
@@ -3602,7 +3640,7 @@ const DIAMOND_TARGET_PER_ACTIVE_PLAYER = 300;
 const FLOW_SOURCE_BY_TYPE = {
   daily: "daily", streak_bonus: "streak", weekly_goal: "weeklyGoals", achievement: "achievements",
   chest_open: "chestPayouts", event_gift: "eventGifts", admin_grant: "adminGrants", starter_step: "starterRewards", comeback_gift: "comebackGifts",
-  lucka: "julkalender",
+  lucka: "julkalender", duelligan: "duelligan",
 };
 // Held/released Diamonds are neither earned nor spent: their own line.
 const FLOW_HELD_TYPES = { diamonds_held: "held", diamonds_released: "released" };
@@ -3757,7 +3795,7 @@ app.get("/api/admin/stats", requireAdmin, (request, response) => {
   };
 
   // ── Diamond flow in the window ──
-  const flow = { daily: 0, eventGifts: 0, streakBonus: 0, weeklyGoals: 0, achievements: 0, chestRewards: 0, starterRewards: 0, comebackGifts: 0, julkalender: 0, packs: 0, chests: 0, slots: 0 };
+  const flow = { daily: 0, eventGifts: 0, streakBonus: 0, weeklyGoals: 0, achievements: 0, chestRewards: 0, starterRewards: 0, comebackGifts: 0, julkalender: 0, duelligan: 0, packs: 0, chests: 0, slots: 0 };
   for (const e of events) {
     if (e.type === "daily") flow.daily += e.diamonds;
     else if (e.type === "event_gift") flow.eventGifts += e.diamonds;
@@ -3768,6 +3806,7 @@ app.get("/api/admin/stats", requireAdmin, (request, response) => {
     else if (e.type === "starter_step") flow.starterRewards += e.diamonds;
     else if (e.type === "comeback_gift") flow.comebackGifts += e.diamonds;
     else if (e.type === "lucka") flow.julkalender += e.diamonds;
+    else if (e.type === "duelligan") flow.duelligan += e.diamonds;
     else if (e.type === "pack") flow.packs += e.diamonds;
     else if (e.type === "chest_buy") flow.chests += e.diamonds;
     else if (e.type === "slot_buy") flow.slots += e.diamonds;
@@ -4288,6 +4327,7 @@ function startBackgroundJobs() {
     setInterval(() => { try { startDueEvents(); } catch (err) { console.error(err); } }, 60 * 1000).unref(),
     setInterval(settleWeeklyGoals, 60 * 1000).unref(),
     setInterval(() => { try { settleExpiredTrades(); } catch (err) { console.error(err); } }, 60 * 1000).unref(),
+    setInterval(settleDuelligan, 60 * 1000).unref(),
     setInterval(clearOldTradeHistory, TRADE_CLEANUP_INTERVAL_MS).unref(),
   ];
   return () => timers.forEach(clearInterval);
@@ -4317,5 +4357,5 @@ function runRelaunchMigrationNow(options) {
   }, options);
 }
 
-return { app, startBackgroundJobs, runRelaunchMigration: runRelaunchMigrationNow, sweep: settleExpiredTrades, holdPendingTrades };
+return { app, startBackgroundJobs, runRelaunchMigration: runRelaunchMigrationNow, sweep() { settleExpiredTrades(); settleDuelligan(); }, holdPendingTrades };
 }

@@ -19,6 +19,7 @@ import {
   claimComebackGift, claimEventGift, claimStarterPack, claimStarterStep, collectChest, fetchStarter,
   fetchCollectionProgress, fetchComeback, fetchWhatsNew, markWhatsNewSeen, fetchGameState, markComebackSummarySeen, fetchLeaderboard, fetchWaiting, fetchWeeklyGoals,
 } from "../../utils/gameApi";
+import { collectDuelligan, openDuelligan } from "../../utils/duellApi";
 import { useIsDesktop } from "../../utils/useMediaQuery";
 import { useNow } from "../../utils/useNow";
 
@@ -42,6 +43,7 @@ export function LoggedInHomePage({ username, userEmail, pendingTradeCount }: Log
   const [eventOpen, setEventOpen] = useState(false);
   const [starter, setStarter] = useState<StarterResponse | null>(null);
   const [reward, setReward] = useState<{ label: string; diamonds: number; cards: DanceCard[] } | null>(null);
+  const [pickPack, setPickPack] = useState<Extract<WaitingItem, { type: "duelligan_prize" }> | null>(null);
   const [comeback, setComeback] = useState<ComebackSummary | null>(null);
   const [whatsNew, setWhatsNew] = useState<WhatsNewSheet | null>(null);
   const [banner, setBanner] = useState<AnnouncementBanner | null>(null);
@@ -86,7 +88,12 @@ export function LoggedInHomePage({ username, userEmail, pendingTradeCount }: Log
       else if (item.type === "event_gift") await claimEventGift(item.id);
       else if (item.type === "comeback_gift") await claimComebackGift();
       else if (item.type === "starter_step") await claimStarterStep(item.id);
-      else if (item.type === "starter_pack") {
+      else if (item.type === "duelligan_prize") {
+        if (!item.prize.collected) {
+          const result = await collectDuelligan(item.id);
+          setReward({ label: "Duelligan", diamonds: result.diamondsAwarded + (result.chest?.diamonds ?? 0), cards: result.chest?.cards ?? [] });
+        } else setPickPack(item);
+      } else if (item.type === "starter_pack") {
         const result = await claimStarterPack();
         setReward({ label: item.label, diamonds: 0, cards: result.pulledCards });
       } else if (item.type === "chest") {
@@ -123,8 +130,39 @@ export function LoggedInHomePage({ username, userEmail, pendingTradeCount }: Log
     dismissAnnouncementBanner(id).catch(() => undefined);
   };
 
+  async function handlePickPack(collectionId: string) {
+    if (!pickPack) return;
+    const prize = pickPack;
+    setPickPack(null);
+    setBusyId(prize.id);
+    try {
+      const result = await openDuelligan(prize.id, collectionId);
+      setReward({ label: "Duelligan-pack", diamonds: 0, cards: result.cards });
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Något gick fel.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const overlays = (
     <>
+      {pickPack && (
+        <div role="dialog" aria-label="Välj pack" className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" onClick={() => setPickPack(null)}>
+          <div className="w-full max-w-sm rounded-2xl bg-surface p-4" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-display text-lg font-bold">Välj ett pack</h2>
+            <p className="mb-3 text-sm text-secondary">{pickPack.prize.packsLeft} kvar från Duelligan.</p>
+            <ul className="flex flex-col gap-2">
+              {collections.filter((c) => pickPack.prize.collectionIds.includes(c.id)).map((c) => (
+                <li key={c.id}>
+                  <button type="button" onClick={() => handlePickPack(c.id)} className="w-full rounded-xl border px-4 py-2 text-left font-semibold">{c.label}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
       {reward && (
         <ChestRewardModal chestLabel={reward.label} diamondsAwarded={reward.diamonds} cards={reward.cards} onClose={() => setReward(null)} />
       )}

@@ -46,6 +46,20 @@ export function DuelliganSection({ reloadKey }: { reloadKey?: unknown }) {
           Ingen är rankad än den här veckan.
         </p>
       )}
+      {data.lastWeek && data.lastWeek.top.length > 0 && (
+        <details className="rounded-xl border bg-surface px-4 py-2">
+          <summary className="cursor-pointer text-sm font-semibold">Förra veckans topp 10</summary>
+          <ol className="mt-2 divide-y">
+            {data.lastWeek.top.map((r) => (
+              <li key={r.username} className="flex items-center gap-3 py-1.5 text-sm">
+                <span className="w-6 text-secondary">{r.rank}</span>
+                <span className="flex-1 truncate">{r.username}</span>
+                <span>{net(r.net)}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       {!inTop && (
         <p className="flex items-center gap-3 rounded-xl border bg-surface px-4 py-2 font-semibold">
           <span className="w-6 text-secondary">{you.qualified ? you.rank : "–"}</span>

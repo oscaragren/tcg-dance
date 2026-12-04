@@ -33,6 +33,14 @@ function tileText(item: WaitingItem): { title: string; sub: string; action: stri
       return { title: "Gratis pack", sub: item.label, action: "Öppna" };
     case "comeback_gift":
       return { title: "Välkommen tillbaka!", sub: `Present +${item.diamonds}`, action: "Hämta" };
+    case "duelligan_prize": {
+      const { prize } = item;
+      return {
+        title: `Du kom ${prize.rank}:a i Duelligan`,
+        sub: prize.collected ? `${prize.packsLeft} pack kvar` : `+${prize.diamonds}${prize.chestType ? " + kista" : ""}${prize.packsTotal ? ` + ${prize.packsTotal} pack` : ""}`,
+        action: prize.collected ? "Välj pack" : "Hämta",
+      };
+    }
     case "starter_step":
       return { title: item.title, sub: `Kom igång +${item.reward}`, action: "Hämta" };
   }

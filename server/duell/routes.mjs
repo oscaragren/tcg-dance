@@ -1,15 +1,16 @@
 // HTTP surface of the Duell. Thin: parse, call the service, map DuellError.
 import { DuellError } from "./duell.mjs";
+import { PrizeError } from "./duelligan.mjs";
 
-/** @param {import("express").Express} app @param {{ authed: import("express").RequestHandler[], duells: ReturnType<typeof import("./duell.mjs").createDuells>, duelligan: ReturnType<typeof import("./duelligan.mjs").createDuelligan> }} deps */
-export function registerDuellRoutes(app, { authed, duells, duelligan }) {
+/** @param {import("express").Express} app @param {{ authed: import("express").RequestHandler[], duells: ReturnType<typeof import("./duell.mjs").createDuells>, duelligan: ReturnType<typeof import("./duelligan.mjs").createDuelligan>, creditDiamonds: (userId: string, amount: number) => void }} deps */
+export function registerDuellRoutes(app, { authed, duells, duelligan, creditDiamonds }) {
   const route = (handler) => (request, response) => {
     try {
       const result = handler(request);
       if (result === undefined) response.status(204).end();
       else response.status(result.status ?? 200).json(result.body);
     } catch (err) {
-      if (!(err instanceof DuellError)) throw err;
+      if (!(err instanceof DuellError || err instanceof PrizeError)) throw err;
       response.status(err.status).json({ message: err.message });
     }
   };
@@ -30,6 +31,11 @@ export function registerDuellRoutes(app, { authed, duells, duelligan }) {
   }
 
   app.get("/api/duell/duelligan", authed, route((req) => ok(duelligan.standings(req.auth.userId))));
+
+  app.post("/api/duell/prizes/:id/collect", authed, route((req) =>
+    ok(duelligan.collect(req.auth.userId, req.params.id, { credit: creditDiamonds }))));
+  app.post("/api/duell/prizes/:id/packs", authed, route((req) =>
+    ok(duelligan.openPack(req.auth.userId, req.params.id, req.body?.collectionId))));
 
   app.get("/api/duell/:id", authed, route((req) => ok(duells.view(req.auth.userId, req.params.id))));
 
