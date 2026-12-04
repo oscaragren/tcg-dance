@@ -94,7 +94,7 @@ function DiamondBalance({ diamonds, reserved }: { diamonds: number | null; reser
             <ul className="space-y-1">
               {breakdown.reservations.map((r) => (
                 <li key={`${r.sourceType}:${r.sourceId}`} className="flex justify-between gap-2">
-                  <span>{r.sourceType === "trade" ? "Byte" : r.sourceType}</span>
+                  <span>{r.label}</span>
                   <span className="tabular-nums">{r.amount.toLocaleString("sv-SE")} 💎</span>
                 </li>
               ))}

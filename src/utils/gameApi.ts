@@ -55,7 +55,7 @@ export const RESERVED_EVENT = "tcg:reserved";
 
 export type ReservedDiamonds = {
   total: number;
-  reservations: { sourceType: string; sourceId: string; amount: number; createdAt: string }[];
+  reservations: { label: string; sourceType: string; sourceId: string; amount: number; createdAt: string }[];
 };
 
 export async function fetchReservedDiamonds(): Promise<ReservedDiamonds> {

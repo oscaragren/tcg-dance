@@ -178,3 +178,39 @@ test("launch step holds pending Trades oldest first per sender and cancels uncov
   assert.equal((await state(alice)).reservedDiamonds, 450);
   assert.equal(announcements(), before + 1);
 });
+
+test("the breakdown names the Trade by its counterpart and never exposes a raw source type", async () => {
+  await send(alice, bob, { offeredDiamonds: 30 });
+  t.db.prepare("INSERT INTO reservations (user_id, source_type, source_id, amount, created_at) VALUES (?, 'mystery', 'x', 5, ?)").run(alice.userId, new Date(clock.now()).toISOString());
+  const { reservations } = (await breakdown(alice)).body;
+  assert.match(reservations[0].label, new RegExp(bob.username));
+  assert.ok(reservations[1].label && !reservations[1].label.includes("mystery"));
+});
+
+test("held and released Diamonds do not make a player active in the flow or the stats", async () => {
+  const a = await send(alice, bob, { offeredDiamonds: 60 });
+  await act(alice, a.body.tradeId, "cancel");
+  t.db.prepare("DELETE FROM trades").run();
+  const f = (await t.request("GET", "/api/admin/diamond-flow?days=7", { cookie: admin })).body;
+  assert.equal(f.days.find((x) => x.date === "2026-03-10").activePlayers, 0);
+  const s = (await t.request("GET", "/api/admin/stats?days=7", { cookie: admin })).body;
+  assert.equal(s.totals.active7d, 0);
+});
+
+test("the admin user history lists held and released Diamonds", async () => {
+  const a = await send(alice, bob, { offeredDiamonds: 60 });
+  await act(alice, a.body.tradeId, "cancel");
+  const h = (await t.request("GET", `/api/admin/users/${alice.userId}`, { cookie: admin })).body.diamondHistory;
+  assert.deepEqual(h.map((x) => x.type).sort(), ["diamonds_held", "diamonds_released"]);
+});
+
+test("launch step expires Trades already past 7 days instead of holding and cancelling them", async () => {
+  const ins = t.db.prepare("INSERT INTO trades (id, sender_user_id, receiver_user_id, offered_card_ids, offered_diamonds, requested_card_ids, requested_diamonds, status, created_at) VALUES (?, ?, ?, '[]', ?, '[\"r1\"]', 0, 'pending', ?)");
+  ins.run("stale", alice.userId, bob.userId, 900, new Date(clock.now() - 8 * DAY).toISOString());
+  const before = t.db.prepare("SELECT COUNT(*) n FROM announcements").get().n;
+  const report = t.holdPendingTrades();
+  assert.equal(report.cancelled, 0);
+  assert.equal(t.db.prepare("SELECT status FROM trades WHERE id = 'stale'").get().status, "expired");
+  assert.equal(t.db.prepare("SELECT COUNT(*) n FROM announcements").get().n, before);
+  assert.equal((await state(alice)).diamonds, 500);
+});

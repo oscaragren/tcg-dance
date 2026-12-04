@@ -9,6 +9,9 @@
 // db.transaction as the state change that causes them, so both succeed or fail
 // together.
 
+/** Reservation source types. One shared place so callers never spell them out. */
+export const TRADE_SOURCE = "trade";
+
 export class InsufficientDiamonds extends Error {
   constructor() { super("Inte tillräckligt med diamanter."); this.code = "INSUFFICIENT_DIAMONDS"; }
 }
@@ -23,6 +26,7 @@ export function createReservations({ db, clock, logEvent }) {
   const insert = db.prepare(
     "INSERT INTO reservations (user_id, source_type, source_id, amount, created_at) VALUES (?, ?, ?, ?, ?)",
   );
+  const existsStmt = db.prepare("SELECT 1 FROM reservations WHERE source_type = ? AND source_id = ? LIMIT 1");
   const forSource = db.prepare("SELECT * FROM reservations WHERE source_type = ? AND source_id = ?");
   const remove = db.prepare("DELETE FROM reservations WHERE id = ?");
   const totalStmt = db.prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM reservations WHERE user_id = ?");
@@ -34,8 +38,7 @@ export function createReservations({ db, clock, logEvent }) {
     /** Deduct `amount` from the holder's balance and record it against the source. Throws InsufficientDiamonds. */
     hold(userId, sourceType, sourceId, amount) {
       if (!(amount > 0)) return;
-      const row = getBalance.get(userId);
-      if (!row || row.diamonds < amount) throw new InsufficientDiamonds();
+      if (this.balance(userId) < amount) throw new InsufficientDiamonds();
       adjust.run(-amount, userId);
       insert.run(userId, sourceType, sourceId, amount, new Date(clock.now()).toISOString());
       logEvent(userId, "diamonds_held", { diamonds: amount, reason: `${sourceType}:${sourceId}` });
@@ -69,7 +72,10 @@ export function createReservations({ db, clock, logEvent }) {
       return moved;
     },
 
-    has(sourceType, sourceId) { return forSource.all(sourceType, sourceId).length > 0; },
+    has(sourceType, sourceId) { return existsStmt.get(sourceType, sourceId) !== undefined; },
+
+    /** The player's spendable balance (what is left after holds), or 0 without a player_state row. */
+    balance(userId) { return getBalance.get(userId)?.diamonds ?? 0; },
 
     total(userId) { return totalStmt.get(userId).total; },
 

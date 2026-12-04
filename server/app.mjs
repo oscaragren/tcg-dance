@@ -7,7 +7,7 @@ import jwt from "jsonwebtoken";
 import { loadGameCatalog } from "./gameCatalog.mjs";
 import { runRelaunchMigration, readRelaunchMigrationMarker } from "./relaunch-migration.mjs";
 import { buildAchievementDefinitions, computeAchievementProgress } from "./achievements.mjs";
-import { createReservations, InsufficientDiamonds } from "./reservations.mjs";
+import { createReservations, InsufficientDiamonds, TRADE_SOURCE } from "./reservations.mjs";
 import { getMaintenance, setMaintenance, liftMaintenanceIfDue } from "./maintenance.mjs";
 import { LUCKA_COUNT, luckaDate, luckaDayOn, julkalenderProblems } from "./julkalender.mjs";
 
@@ -462,9 +462,9 @@ function requireNotBanned(request, response, next) {
 const reservations = createReservations({ db, clock, logEvent: logGameEvent });
 
 // Expiry is applied whenever someone uses the game (see settleExpiredTrades).
-function settleOnUse(_request, _response, next) { settleExpiredTrades(); next(); }
+function settleExpiredTradesOnUse(_request, _response, next) { settleExpiredTrades(); next(); }
 
-const authed = [requireAuth, requireCompleteProfile, requireNotBanned, settleOnUse];
+const authed = [requireAuth, requireCompleteProfile, requireNotBanned, settleExpiredTradesOnUse];
 
 // ── Game helpers ──────────────────────────────────────────────────────────────
 
@@ -788,10 +788,27 @@ app.get("/api/game/state", authed, (request, response) => {
 // Rarity. Special cards are left out entirely (see GLOSSARY: Collection progress).
 const PROGRESS_RARITIES = ["common", "rare", "epic", "legendary"];
 
+// Human-readable name for a reservation: a Trade is named by its counterpart.
+// Unknown source types get a generic label, never the raw string.
+const stmtTradeCounterpart = db.prepare(`
+  SELECT u.username FROM trades t
+  JOIN users u ON u.id = CASE WHEN t.sender_user_id = ? THEN t.receiver_user_id ELSE t.sender_user_id END
+  WHERE t.id = ?`);
+function reservationLabel(userId, r) {
+  if (r.sourceType === TRADE_SOURCE) {
+    const other = stmtTradeCounterpart.get(userId, r.sourceId)?.username;
+    return other ? `Byte med ${other}` : "Byte";
+  }
+  return "Reserverade diamanter";
+}
+
 // Reserverade diamanter: every open reservation and what it is for.
 app.get("/api/game/reserved-diamonds", authed, (request, response) => {
   const userId = request.auth.userId;
-  response.json({ total: reservations.total(userId), reservations: reservations.list(userId) });
+  response.json({
+    total: reservations.total(userId),
+    reservations: reservations.list(userId).map((r) => ({ ...r, label: reservationLabel(userId, r) })),
+  });
 });
 
 app.get("/api/game/collection-progress", authed, (request, response) => {
@@ -1857,7 +1874,6 @@ const tradeCutoffIso = () => new Date(clock.now() - TRADE_TTL_MS).toISOString();
 const isTradeExpired = (row) => row.created_at < tradeCutoffIso();
 
 // A Trade's offered Diamonds are held (ADR 0002) under source ("trade", tradeId).
-const TRADE_SOURCE = "trade";
 
 // Closes every pending Trade past its 7 days as 'expired' and releases its held
 // Diamonds. Runs whenever someone uses the game and on the background sweep.
@@ -2028,6 +2044,7 @@ app.post("/api/trade/:id/counter", authed, (request, response) => {
       reservations.hold(userId, TRADE_SOURCE, id, offeredDiamonds);
     })();
   } catch (err) {
+    if (err instanceof InsufficientDiamonds) { response.status(400).json({ message: err.message }); return; }
     response.status(409).json({ message: err.message });
     return;
   }
@@ -2120,6 +2137,7 @@ app.post("/api/trade/:id/accept", authed, (request, response) => {
 
     response.json({ state: buildStateResponse(userId) });
   } catch (err) {
+    if (err instanceof InsufficientDiamonds) { response.status(400).json({ message: err.message }); return; }
     response.status(409).json({ message: err.message });
   }
 });
@@ -2493,6 +2511,7 @@ app.post("/api/game/chests/:id/collect", authed, (request, response) => {
       logGameEvent(userId, "chest_open", { collectionId: chest.type, quantity: wonCardIds.length, diamonds: diamondsAwarded });
     })();
   } catch (err) {
+    if (err instanceof InsufficientDiamonds) { response.status(400).json({ message: err.message }); return; }
     response.status(409).json({ message: err.message });
     return;
   }
@@ -3124,6 +3143,7 @@ app.post("/api/game/julkalender/:day/open", authed, (request, response) => {
       }
     })();
   } catch (err) {
+    if (err instanceof InsufficientDiamonds) { response.status(400).json({ message: err.message }); return; }
     response.status(409).json({ message: err.message });
     return;
   }
@@ -3188,6 +3208,7 @@ app.post("/api/game/julkalender/:year/:day/claim", authed, (request, response) =
       logGameEvent(userId, "lucka", { quantity: cardIds.length, diamonds, reason: `${year}-${day}` });
     })();
   } catch (err) {
+    if (err instanceof InsufficientDiamonds) { response.status(400).json({ message: err.message }); return; }
     response.status(409).json({ message: err.message });
     return;
   }
@@ -3591,7 +3612,7 @@ app.get("/api/admin/diamond-flow", requireAdmin, (request, response) => {
   for (const e of events) {
     const d = byDay.get(stockholmDay(e.created_at));
     if (!d) continue;
-    if (e.type !== "admin_grant") d.activePlayers.add(e.user_id);
+    if (e.type !== "admin_grant" && !FLOW_HELD_TYPES[e.type]) d.activePlayers.add(e.user_id);
     if (FLOW_SOURCE_BY_TYPE[e.type]) { d.sources[FLOW_SOURCE_BY_TYPE[e.type]] += e.diamonds; d.earned += e.diamonds; }
     else if (FLOW_SINK_BY_TYPE[e.type]) { d.sinks[FLOW_SINK_BY_TYPE[e.type]] += e.diamonds; d.spent += e.diamonds; }
     else if (e.type === "trade_diamonds") d.tradeDiamonds += e.diamonds;
@@ -3646,7 +3667,7 @@ app.get("/api/admin/stats", requireAdmin, (request, response) => {
 
   const users = db.prepare("SELECT id, username, created_at, banned_until FROM users").all();
   const usernameById = new Map(users.map((u) => [u.id, u.username]));
-  const events = db.prepare("SELECT user_id, type, quantity, diamonds, created_at FROM game_events WHERE created_at >= ?").all(windowStart);
+  const events = db.prepare("SELECT user_id, type, quantity, diamonds, created_at FROM game_events WHERE created_at >= ? AND type NOT IN ('diamonds_held', 'diamonds_released')").all(windowStart);
   const upgradesInWindow = db.prepare("SELECT user_id, created_at FROM upgrades WHERE created_at >= ?").all(windowStart);
   const tradesInWindow = db.prepare("SELECT sender_user_id, status, created_at FROM trades WHERE created_at >= ?").all(windowStart);
 
@@ -3989,6 +4010,7 @@ app.post("/api/admin/trades/:id/reverse", requireAdmin, (request, response) => {
     })();
     response.json({ id: row.id, status: "reversed" });
   } catch (err) {
+    if (err instanceof InsufficientDiamonds) { response.status(400).json({ message: err.message }); return; }
     response.status(409).json({ message: err.message });
   }
 });
@@ -4209,14 +4231,16 @@ function holdPendingTrades() {
   let cancelled = 0;
   db.transaction(() => {
     const rows = db
-      .prepare("SELECT id, sender_user_id, offered_diamonds FROM trades WHERE status = 'pending' AND offered_diamonds > 0 ORDER BY created_at, id")
+      .prepare("SELECT id, sender_user_id, offered_diamonds, created_at FROM trades WHERE status = 'pending' AND offered_diamonds > 0 ORDER BY created_at, id")
       .all();
+    const cutoff = tradeCutoffIso();
     for (const row of rows) {
       if (reservations.has(TRADE_SOURCE, row.id)) continue;
+      // Already past its 7 days: just expire it, nothing was ever held for it.
+      if (row.created_at < cutoff) { closeTrade(row.id, "expired"); continue; }
       ensurePlayerState(row.sender_user_id);
-      const balance = db.prepare("SELECT diamonds FROM player_state WHERE user_id = ?").get(row.sender_user_id).diamonds;
-      if (balance < row.offered_diamonds) {
-        db.prepare("UPDATE trades SET status = 'cancelled' WHERE id = ?").run(row.id);
+      if (reservations.balance(row.sender_user_id) < row.offered_diamonds) {
+        closeTrade(row.id, "cancelled");
         cancelled += 1;
       } else {
         reservations.hold(row.sender_user_id, TRADE_SOURCE, row.id, row.offered_diamonds);
