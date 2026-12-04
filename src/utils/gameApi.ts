@@ -51,6 +51,16 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
  * call site having to remember to tell it.
  */
 export const DIAMONDS_EVENT = "tcg:diamonds";
+export const RESERVED_EVENT = "tcg:reserved";
+
+export type ReservedDiamonds = {
+  total: number;
+  reservations: { sourceType: string; sourceId: string; amount: number; createdAt: string }[];
+};
+
+export async function fetchReservedDiamonds(): Promise<ReservedDiamonds> {
+  return requestJson<ReservedDiamonds>("/api/game/reserved-diamonds", { method: "GET" });
+}
 
 function broadcastDiamonds(payload: unknown) {
   if (typeof window === "undefined" || !payload || typeof payload !== "object") return;
@@ -64,6 +74,9 @@ function broadcastDiamonds(payload: unknown) {
   if (typeof diamonds !== "number" || !Array.isArray(state?.ownedCardIds)) return;
 
   window.dispatchEvent(new CustomEvent<number>(DIAMONDS_EVENT, { detail: diamonds }));
+  if (typeof state?.reservedDiamonds === "number") {
+    window.dispatchEvent(new CustomEvent<number>(RESERVED_EVENT, { detail: state.reservedDiamonds }));
+  }
 }
 
 export async function fetchGameState(): Promise<GameState> {

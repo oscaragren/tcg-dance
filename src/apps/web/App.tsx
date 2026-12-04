@@ -8,7 +8,7 @@ import { HowItWorks } from "../../components/web/HowItWorks";
 import { Faq } from "../../components/web/Faq";
 import { Footer } from "../../components/web/Footer";
 import { fetchCurrentUser, logoutUser } from "../../utils/authApi";
-import { DIAMONDS_EVENT, MAINTENANCE_EVENT, fetchChests, fetchGameState, fetchIncomingTradeCount, fetchMaintenance, type MaintenanceStatus } from "../../utils/gameApi";
+import { DIAMONDS_EVENT, RESERVED_EVENT, MAINTENANCE_EVENT, fetchChests, fetchGameState, fetchIncomingTradeCount, fetchMaintenance, type MaintenanceStatus } from "../../utils/gameApi";
 import MaintenancePage from "./MaintenancePage";
 import type { AuthUser } from "../../types/auth";
 import { AuthPage } from "./AuthPage";
@@ -58,6 +58,7 @@ export default function App() {
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [pendingTradeCount, setPendingTradeCount] = useState(0);
   const [diamonds, setDiamonds] = useState<number | null>(null);
+  const [reserved, setReserved] = useState(0);
   const [hasReadyChest, setHasReadyChest] = useState(false);
   const [maintenance, setMaintenance] = useState<MaintenanceStatus | null>(null);
   const location = useLocation();
@@ -78,11 +79,11 @@ export default function App() {
   // Header diamond balance. Seeded on login and on each navigation; kept live
   // in between by the DIAMONDS_EVENT any diamond-moving request emits.
   useEffect(() => {
-    if (!currentUser) { setDiamonds(null); return; }
+    if (!currentUser) { setDiamonds(null); setReserved(0); return; }
 
     let cancelled = false;
     fetchGameState()
-      .then((state) => { if (!cancelled) setDiamonds(state.diamonds); })
+      .then((state) => { if (!cancelled) { setDiamonds(state.diamonds); setReserved(state.reservedDiamonds ?? 0); } })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [currentUser, location.pathname]);
@@ -91,8 +92,15 @@ export default function App() {
     function onDiamonds(event: Event) {
       setDiamonds((event as CustomEvent<number>).detail);
     }
+    function onReserved(event: Event) {
+      setReserved((event as CustomEvent<number>).detail);
+    }
     window.addEventListener(DIAMONDS_EVENT, onDiamonds);
-    return () => window.removeEventListener(DIAMONDS_EVENT, onDiamonds);
+    window.addEventListener(RESERVED_EVENT, onReserved);
+    return () => {
+      window.removeEventListener(DIAMONDS_EVENT, onDiamonds);
+      window.removeEventListener(RESERVED_EVENT, onReserved);
+    };
   }, []);
 
   // Keep the "Byte" badge fresh: refresh on every navigation (so it clears as
@@ -199,6 +207,7 @@ export default function App() {
         onLogout={handleLogout}
         pendingTradeCount={pendingTradeCount}
         diamonds={diamonds}
+        reservedDiamonds={reserved}
         hasReadyChest={hasReadyChest}
       />
       {currentUser?.bannedUntil && (

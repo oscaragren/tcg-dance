@@ -427,6 +427,9 @@ export type AdminDiamondFlowDay = {
   spent: number;
   /** Diamonds moved between players in Trades: neither earned nor spent. */
   tradeDiamonds: number;
+  /** Diamonds put into reservations and returned from them: their own line, neither earned nor spent. */
+  held: number;
+  released: number;
   activePlayers: number;
   earnedPerActivePlayer: number | null;
 };
