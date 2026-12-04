@@ -385,3 +385,106 @@ test("the background sweep settles expired Duells for players who never return",
   assert.equal(t.db.prepare("SELECT status FROM duells WHERE id = ?").get(body.duellId).status, "expired");
   assert.equal(t.db.prepare("SELECT status FROM duells WHERE id = ?").get(id).status, "finished");
 });
+
+// ── Öppen utmaning ───────────────────────────────────────────────────────────
+
+const publish = (who, insats = 50) => t.request("POST", "/api/duell/open", { cookie: who.cookie, body: { insats } });
+const take = (who, id) => t.request("POST", `/api/duell/open/${id}/take`, { cookie: who.cookie });
+const openList = async (who, sort) =>
+  (await t.request("GET", `/api/duell/open${sort ? `?sort=${sort}` : ""}`, { cookie: who.cookie })).body.open;
+
+test("publishing an Öppen utmaning holds the Insats; below 5 or unaffordable is refused", async () => {
+  assert.equal((await publish(alice, 4)).status, 400);
+  assert.equal((await publish(alice, 501)).status, 400);
+  const res = await publish(alice, 50);
+  assert.equal(res.status, 201);
+  assert.deepEqual(await balance(alice), [450, 50]);
+  assert.equal((await t.request("GET", "/api/game/reserved-diamonds", { cookie: alice.cookie })).body.reservations[0].label, "Öppen utmaning");
+});
+
+test("the list shows creator and Insats, sorted by Insats by default or by date, with own offers marked Din", async () => {
+  const a = (await publish(alice, 20)).body.duellId;
+  t.clock.advance(1000);
+  const b = (await publish(bob, 80)).body.duellId;
+  t.clock.advance(1000);
+  const c = (await publish(carol, 50)).body.duellId;
+  const asAlice = await openList(alice);
+  assert.deepEqual(asAlice.map((o) => o.id), [b, c, a]);
+  assert.deepEqual(asAlice.map((o) => o.insats), [80, 50, 20]);
+  assert.deepEqual(asAlice.map((o) => o.creator.username), ["p2", "p3", "p1"]);
+  assert.deepEqual(asAlice.map((o) => o.own), [false, false, true]);
+  assert.deepEqual((await openList(alice, "date")).map((o) => o.id), [c, b, a]);
+});
+
+test("an Öppen utmaning is not an incoming or sent Utmaning and does not move the badge", async () => {
+  await publish(alice, 50);
+  const o = await overview(bob);
+  assert.deepEqual([o.incoming.length, o.badge], [0, 0]);
+  assert.equal((await overview(alice)).sent.length, 0);
+});
+
+test("taking one holds the taker's Insats and starts the Duell at once; it leaves the list", async () => {
+  const { body } = await publish(alice, 50);
+  const res = await take(bob, body.duellId);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await balance(alice), [450, 50]);
+  assert.deepEqual(await balance(bob), [450, 50]);
+  assert.equal((await view(bob, body.duellId)).body.status, "active");
+  assert.equal((await view(alice, body.duellId)).body.opponent.username, "p2");
+  assert.deepEqual(await openList(carol), []);
+  assert.equal((await overview(bob)).inProgress.length, 1);
+});
+
+test("you cannot take your own offer, nor one you cannot afford", async () => {
+  const { body } = await publish(alice, 50);
+  assert.equal((await take(alice, body.duellId)).status, 400);
+  fund(bob, 10);
+  assert.equal((await take(bob, body.duellId)).status, 400);
+  assert.equal((await openList(carol)).length, 1);
+});
+
+test("of two takers exactly one succeeds and the other gets a clear message", async () => {
+  const { body } = await publish(alice, 50);
+  const [r1, r2] = await Promise.all([take(bob, body.duellId), take(carol, body.duellId)]);
+  assert.deepEqual([r1.status, r2.status].sort(), [200, 409]);
+  const loser = r1.status === 409 ? r1 : r2;
+  assert.match(loser.body.message, /tagits av någon annan/);
+  assert.deepEqual(await balance(r1.status === 409 ? bob : carol), [500, 0]);
+});
+
+test("the creator can cancel an untaken offer for a refund, and then nobody can take it", async () => {
+  const { body } = await publish(alice, 50);
+  assert.equal((await act(alice, body.duellId, "cancel")).status, 200);
+  assert.deepEqual(await balance(alice), [500, 0]);
+  assert.deepEqual(await openList(bob), []);
+  assert.equal((await take(bob, body.duellId)).status, 409);
+});
+
+test("an untaken offer expires after 48 hours with a refund", async () => {
+  const { body } = await publish(alice, 50);
+  t.clock.advance(48 * HOUR - 1000);
+  assert.equal((await openList(bob)).length, 1);
+  t.clock.advance(1000);
+  assert.equal((await take(bob, body.duellId)).status, 409);
+  assert.deepEqual(await openList(bob), []);
+  assert.deepEqual(await balance(alice), [500, 0]);
+});
+
+test("at most 5 open challenges, Öppna utmaningar and sent Utmaningar together", async () => {
+  for (let i = 0; i < 3; i++) assert.equal((await publish(alice, 5)).status, 201);
+  for (let i = 0; i < 2; i++) assert.equal((await challenge(alice, bob, 5)).status, 201);
+  const o = await publish(alice, 5);
+  assert.equal(o.status, 409);
+  assert.match(o.body.message, /5 öppna utmaningar/);
+  assert.equal((await challenge(alice, carol, 5)).status, 409);
+  // taken ones no longer count
+  const [first] = await openList(alice);
+  assert.equal((await take(bob, first.id)).status, 200);
+  assert.equal((await publish(alice, 5)).status, 201);
+});
+
+test("taking is refused when the creator or taker is at the 5 Duells in progress limit", async () => {
+  for (let i = 0; i < 5; i++) await startDuell(5);
+  const { body } = await publish(carol, 5);
+  assert.equal((await take(alice, body.duellId)).status, 409);
+});

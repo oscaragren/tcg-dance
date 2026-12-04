@@ -3,9 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../../components/shared/ui/button";
 import { Input } from "../../components/shared/ui/input";
 import type { AuthUser } from "../../types/auth";
-import type { DuellListItem, DuellOverview } from "../../types/duell";
+import type { DuellListItem, DuellOverview, OpenUtmaning } from "../../types/duell";
 import type { UserSearchResult } from "../../types/game";
-import { answerUtmaning, fetchDuellOverview, sendUtmaning } from "../../utils/duellApi";
+import { answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, publishOpenUtmaning, sendUtmaning, takeOpenUtmaning } from "../../utils/duellApi";
 import { DuelliganSection } from "./DuelliganSection";
 import { fetchFavoriter, searchUsers } from "../../utils/gameApi";
 
@@ -92,6 +92,59 @@ function NewUtmaning({ onSent }: { onSent: () => void }) {
   );
 }
 
+/** Public list of Öppna utmaningar plus a form to publish one. */
+function OpenUtmaningar({ onChanged }: { onChanged: () => void }) {
+  const navigate = useNavigate();
+  const [sort, setSort] = useState<"insats" | "date">("insats");
+  const [open, setOpen] = useState<OpenUtmaning[] | null>(null);
+  const [insats, setInsats] = useState(String(MIN_INSATS));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    fetchOpenUtmaningar(sort).then(setOpen).catch((e) => setError(e instanceof Error ? e.message : "Kunde inte ladda listan."));
+  }, [sort]);
+  useEffect(() => { load(); }, [load]);
+
+  async function run(action: () => Promise<unknown>, after?: () => void) {
+    setBusy(true); setError(null);
+    try { await action(); after?.(); } catch (e) { setError(e instanceof Error ? e.message : "Något gick fel."); }
+    finally { setBusy(false); load(); onChanged(); }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-end gap-2 rounded-xl border bg-surface p-4">
+        <label className="flex flex-1 flex-col gap-1 text-sm text-secondary">
+          Insats (minst {MIN_INSATS} diamanter)
+          <Input type="number" min={MIN_INSATS} step={1} value={insats} onChange={(e) => setInsats(e.target.value)} />
+        </label>
+        <Button disabled={busy} onClick={() => run(() => publishOpenUtmaning(Number(insats)))}>Publicera</Button>
+      </div>
+      <div className="flex gap-2" role="group" aria-label="Sortera">
+        <Button size="sm" variant={sort === "insats" ? "default" : "outline"} onClick={() => setSort("insats")}>Insats</Button>
+        <Button size="sm" variant={sort === "date" ? "default" : "outline"} onClick={() => setSort("date")}>Datum</Button>
+      </div>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {open && open.length > 0 ? (
+        <ul className="divide-y overflow-hidden rounded-xl border bg-surface">
+          {open.map((o) => (
+            <li key={o.id} className="flex items-center justify-between gap-2 px-4 py-3">
+              <span>
+                {o.creator.username} <span className="text-secondary">· Insats {o.insats} 💎</span>
+                {o.own && <strong className="ml-2 rounded bg-raised px-1.5 py-0.5 text-xs">Din</strong>}
+              </span>
+              {o.own
+                ? <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => answerUtmaning(o.id, "cancel"))}>Avbryt</Button>
+                : <Button size="sm" disabled={busy} onClick={() => run(() => takeOpenUtmaning(o.id), () => navigate(`/duell/${o.id}`))}>Ta</Button>}
+            </li>
+          ))}
+        </ul>
+      ) : <Empty>Inga öppna utmaningar.</Empty>}
+    </div>
+  );
+}
+
 function ListRow({ item, you, children }: { item: DuellListItem; you: string; children?: React.ReactNode }) {
   const other = item.challenger.id === you ? item.opponent : item.challenger;
   return (
@@ -144,6 +197,8 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
       <DuelliganSection reloadKey={overview} />
 
       <Section title="Utmana en spelare"><NewUtmaning onSent={load} /></Section>
+
+      <Section title="Öppna utmaningar"><OpenUtmaningar onChanged={load} /></Section>
 
       <Section title="Pågående Duell">
         {overview && overview.inProgress.length > 0 ? (

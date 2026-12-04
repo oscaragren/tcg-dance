@@ -17,6 +17,7 @@ export const ROUNDS = SPELKORT.length;
 
 export const MIN_INSATS = 5;
 export const MAX_DUELLS_IN_PROGRESS = 5;
+export const MAX_OPEN_CHALLENGES = 5;
 
 export const isSpelkort = (value) => Number.isInteger(value) && value >= 1 && value <= SPELKORT.length;
 

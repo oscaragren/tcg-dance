@@ -14,6 +14,15 @@ export type DuellListItem = {
   opponent: DuellPlayer;
 };
 
+export type OpenUtmaning = {
+  id: string;
+  insats: number;
+  createdAt: string;
+  creator: DuellPlayer;
+  /** The player's own offer: marked "Din" and not takeable. */
+  own: boolean;
+};
+
 export type DuellInProgress = DuellListItem & {
   round: number;
   score: { you: number; opponent: number };

@@ -25,6 +25,17 @@ export function registerDuellRoutes(app, { authed, duells, duelligan }) {
       opponentUserId: req.body?.opponentUserId, insats: req.body?.insats,
     }) })));
 
+  app.post("/api/duell/open", authed, route((req) =>
+    ({ status: 201, body: duells.publish(req.auth.userId, { insats: req.body?.insats }) })));
+
+  app.get("/api/duell/open", authed, route((req) =>
+    ok({ open: duells.listOpen(req.auth.userId, req.query.sort === "date" ? "date" : "insats") })));
+
+  app.post("/api/duell/open/:id/take", authed, route((req) => {
+    duells.take(req.auth.userId, req.params.id);
+    return ok({ duell: duells.view(req.auth.userId, req.params.id) });
+  }));
+
   for (const verb of ["accept", "decline", "cancel"]) {
     app.post(`/api/duell/challenges/:id/${verb}`, authed, route((req) => {
       duells[verb](req.auth.userId, req.params.id);

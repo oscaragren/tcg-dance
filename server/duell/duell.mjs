@@ -16,7 +16,7 @@
 import crypto from "node:crypto";
 import { InsufficientDiamonds, DUELL_SOURCE } from "../reservations.mjs";
 import {
-  CHALLENGE_MS, MAX_DUELLS_IN_PROGRESS, MIN_INSATS, ROUNDS, SPELKORT,
+  CHALLENGE_MS, MAX_DUELLS_IN_PROGRESS, MAX_OPEN_CHALLENGES, MIN_INSATS, ROUNDS, SPELKORT,
   deadlineResult, isSpelkort, outcome, roundDeadline, roundWinner, score, shufflePoangkort,
 } from "./rules.mjs";
 
@@ -53,6 +53,13 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
   const isParticipant = (row, userId) => row.challenger_user_id === userId || row.opponent_user_id === userId;
   const sideOf = (row, userId) => (row.challenger_user_id === userId ? "challenger" : "opponent");
 
+  const countOpen = db.prepare("SELECT COUNT(*) AS n FROM duells WHERE status = 'pending' AND challenger_user_id = ?");
+  function requireOpenRoom(userId) {
+    if (countOpen.get(userId).n >= MAX_OPEN_CHALLENGES) {
+      throw new DuellError(409, `Du har redan ${MAX_OPEN_CHALLENGES} öppna utmaningar. Avbryt eller vänta på en först.`);
+    }
+  }
+
   function requireActiveRoom(userId, who) {
     if (countActive.get(userId, userId).n >= MAX_DUELLS_IN_PROGRESS) throw new DuellError(409, limitMessage(who));
   }
@@ -68,23 +75,75 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
 
   // ── Challenges ─────────────────────────────────────────────────────────────
 
-  /** Send an Utmaning to one player and hold the sender's Insats. */
-  function challenge(userId, { opponentUserId, insats }) {
+  function requireValidInsats(insats) {
     if (!Number.isInteger(insats) || insats < MIN_INSATS) {
       throw new DuellError(400, `Insatsen måste vara ett heltal på minst ${MIN_INSATS} diamanter.`);
     }
+  }
+
+  /** Send an Utmaning to one player and hold the sender's Insats. */
+  function challenge(userId, { opponentUserId, insats }) {
+    requireValidInsats(insats);
     if (typeof opponentUserId !== "string" || !opponentUserId) throw new DuellError(400, "Välj en spelare att utmana.");
     if (opponentUserId === userId) throw new DuellError(400, "Du kan inte utmana dig själv.");
     if (!getUser.get(opponentUserId)) throw new DuellError(404, "Spelaren hittades inte.");
     const id = crypto.randomUUID();
     inTransaction(() => {
       requireActiveRoom(userId, "Du");
-      db.prepare(
-        "INSERT INTO duells (id, challenger_user_id, opponent_user_id, insats, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)",
-      ).run(id, userId, opponentUserId, insats, nowIso());
-      hold(userId, id, insats);
+      requireOpenRoom(userId);
+      insertPending(id, userId, opponentUserId, insats);
     });
     return { duellId: id };
+  }
+
+  function insertPending(id, userId, opponentUserId, insats) {
+    db.prepare(
+      "INSERT INTO duells (id, challenger_user_id, opponent_user_id, insats, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)",
+    ).run(id, userId, opponentUserId, insats, nowIso());
+    hold(userId, id, insats);
+  }
+
+  /** Publish an Öppen utmaning (no opponent): any other player can take it. */
+  function publish(userId, { insats }) {
+    requireValidInsats(insats);
+    const id = crypto.randomUUID();
+    inTransaction(() => {
+      requireOpenRoom(userId);
+      insertPending(id, userId, null, insats);
+    });
+    return { duellId: id };
+  }
+
+  /** The first taker holds their Insats and starts the Duell; everyone else is told it is gone. */
+  function take(userId, id) {
+    inTransaction(() => {
+      const row = getDuell.get(id);
+      if (!row) throw new DuellError(404, "Den öppna utmaningen hittades inte.");
+      // Once taken, the row carries the taker as opponent, so a late taker lands here.
+      if (row.status === "active" || row.status === "finished") {
+        throw new DuellError(409, "Den öppna utmaningen har redan tagits av någon annan.");
+      }
+      if (row.status !== "pending") throw new DuellError(409, "Den öppna utmaningen finns inte längre.");
+      if (row.opponent_user_id !== null) throw new DuellError(404, "Den öppna utmaningen hittades inte.");
+      if (row.challenger_user_id === userId) throw new DuellError(400, "Du kan inte ta din egen utmaning.");
+      requireActiveRoom(userId, "Du");
+      requireActiveRoom(row.challenger_user_id, user(row.challenger_user_id).username);
+      hold(userId, id, row.insats);
+      db.prepare("UPDATE duells SET opponent_user_id = ? WHERE id = ?").run(userId, id);
+      startDuell(row);
+    });
+  }
+
+  const openRows = db.prepare("SELECT * FROM duells WHERE status = 'pending' AND opponent_user_id IS NULL");
+
+  /** Every open Öppen utmaning, by Insats (default, biggest first) or by date (newest first). */
+  function listOpen(userId, sort = "insats") {
+    const byDate = (a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id);
+    const order = sort === "date" ? byDate : (a, b) => b.insats - a.insats || byDate(a, b);
+    return openRows.all().sort(order).map((r) => ({
+      id: r.id, insats: r.insats, createdAt: r.created_at,
+      creator: user(r.challenger_user_id), own: r.challenger_user_id === userId,
+    }));
   }
 
   function pendingFor(id) {
@@ -286,7 +345,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
       if (row.status === "active") {
         out.inProgress.push({ ...item, round: v.round, score: v.score, youPlayed: v.youPlayed, yourMove: !v.youPlayed });
       } else if (row.opponent_user_id === userId) out.incoming.push(item);
-      else out.sent.push(item);
+      else if (row.opponent_user_id !== null) out.sent.push(item);
     }
     // Duells waiting on the player's move plus incoming Utmaningar: the Duell tab's badge.
     out.badge = out.incoming.length + out.inProgress.filter((d) => d.yourMove).length;
@@ -306,5 +365,5 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     return other ? `Duell mot ${other}` : "Duell";
   }
 
-  return { challenge, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, finishDuell, settleExpired };
+  return { challenge, publish, take, listOpen, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, finishDuell, settleExpired };
 }
