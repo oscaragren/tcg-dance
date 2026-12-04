@@ -143,6 +143,9 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
                     <span className="text-diamonds">{rarityTally.rare} rare</span> ·{" "}
                     <span className="text-secondary">{rarityTally.common} common</span>
                   </p>
+                  <p className="text-sm text-secondary">
+                    Duell: {profile.record.won} vunna · {profile.record.drawn} oavgjorda · {profile.record.lost} förlorade
+                  </p>
                   {!profile.isSelf && (
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                       <Button

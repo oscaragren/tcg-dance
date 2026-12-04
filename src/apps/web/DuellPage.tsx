@@ -131,7 +131,7 @@ function OpenUtmaningar({ onChanged }: { onChanged: () => void }) {
           {open.map((o) => (
             <li key={o.id} className="flex items-center justify-between gap-2 px-4 py-3">
               <span>
-                {o.creator.username} <span className="text-secondary">· Insats {o.insats} 💎</span>
+                {o.creator.username} <span className="text-secondary">· {o.creator.record.won}V {o.creator.record.drawn}O {o.creator.record.lost}F · Insats {o.insats} 💎</span>
                 {o.own && <strong className="ml-2 rounded bg-raised px-1.5 py-0.5 text-xs">Din</strong>}
               </span>
               {o.own
@@ -238,6 +238,23 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
             ))}
           </ul>
         ) : <Empty>Inga skickade utmaningar.</Empty>}
+      </Section>
+
+      <Section title="Historik (30 dagar)">
+        {overview && overview.history.length > 0 ? (
+          <ul className="divide-y overflow-hidden rounded-xl border bg-surface">
+            {overview.history.map((h) => (
+              <li key={h.id} className="flex items-center justify-between gap-2 px-4 py-3">
+                <Link to={`/duell/${h.id}`}>
+                  {h.opponent.username} <span className="text-secondary">· {h.score.you}–{h.score.opponent}</span>
+                </Link>
+                <strong>
+                  {h.result?.outcome === "draw" ? "Oavgjort" : `${(h.result?.diamonds ?? 0) > 0 ? "+" : ""}${h.result?.diamonds ?? 0} 💎`}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        ) : <Empty>Inga avslutade Duell de senaste 30 dagarna.</Empty>}
       </Section>
     </main>
   );

@@ -145,6 +145,7 @@ export type PlayerProfile = {
   cardsForTrade: CardForTrade[];
   isSelf: boolean;
   isFavorit: boolean;
+  record: { won: number; drawn: number; lost: number };
 };
 
 export type MarketTraderForCard = { userId: string; username: string; quantity: number };
