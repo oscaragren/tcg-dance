@@ -8,7 +8,7 @@ import { HowItWorks } from "../../components/web/HowItWorks";
 import { Faq } from "../../components/web/Faq";
 import { Footer } from "../../components/web/Footer";
 import { fetchCurrentUser, logoutUser } from "../../utils/authApi";
-import { fetchDuellOverview } from "../../utils/duellApi";
+import { fetchDuellBadge } from "../../utils/duellApi";
 import { DIAMONDS_EVENT, RESERVED_EVENT, MAINTENANCE_EVENT, fetchChests, fetchGameState, fetchIncomingTradeCount, fetchMaintenance, type MaintenanceStatus } from "../../utils/gameApi";
 import MaintenancePage from "./MaintenancePage";
 import type { AuthUser } from "../../types/auth";
@@ -129,7 +129,7 @@ export default function App() {
     if (!currentUser) { setDuellBadge(0); return; }
     let cancelled = false;
     function refresh() {
-      fetchDuellOverview().then(({ badge }) => { if (!cancelled) setDuellBadge(badge); }).catch(() => {});
+      fetchDuellBadge().then(({ count }) => { if (!cancelled) setDuellBadge(count); }).catch(() => {});
     }
     refresh();
     const timer = setInterval(refresh, TRADE_BADGE_POLL_MS);

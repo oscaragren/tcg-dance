@@ -261,6 +261,9 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     return out;
   }
 
+  /** Duells waiting on the player's move plus incoming Utmaningar. */
+  const badge = (userId) => overview(userId).badge;
+
   /** Label for what a reservation held for Duell `id` is for, as `userId` sees it. */
   function reservationLabel(userId, id) {
     const row = getDuell.get(id);
@@ -271,5 +274,5 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     return other ? `Duell mot ${other}` : "Duell";
   }
 
-  return { challenge, accept, decline, cancel, play, view, overview, reservationLabel, closeChallenge, finishDuell };
+  return { challenge, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, finishDuell };
 }
