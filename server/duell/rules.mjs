@@ -51,3 +51,21 @@ export function outcome(total) {
   if (total.challenger === total.opponent) return "draw";
   return total.challenger > total.opponent ? "challenger" : "opponent";
 }
+
+/** A round must be played within 24 hours of starting; an unanswered Utmaning expires after 48 hours. */
+export const ROUND_MS = 24 * 60 * 60 * 1000;
+export const CHALLENGE_MS = 48 * 60 * 60 * 1000;
+
+/** When the round that started at `startedAtMs` is due. */
+export const roundDeadline = (startedAtMs) => startedAtMs + ROUND_MS;
+
+/**
+ * Result of a round whose deadline has passed: the side that did play wins,
+ * and when neither (or, defensively, both) did it is a "draw". Returns null
+ * while the deadline has not passed.
+ */
+export function deadlineResult({ challengerPlayed, opponentPlayed }, startedAtMs, nowMs) {
+  if (nowMs < roundDeadline(startedAtMs)) return null;
+  if (challengerPlayed === opponentPlayed) return "draw";
+  return challengerPlayed ? "challenger" : "opponent";
+}
