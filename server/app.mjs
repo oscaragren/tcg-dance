@@ -4229,6 +4229,7 @@ app.get(/^(?!\/api\/).*/, (_request, response) => {
 // it runs safely at every boot.
 function holdPendingTrades() {
   let cancelled = 0;
+  let held = 0;
   db.transaction(() => {
     const rows = db
       .prepare("SELECT id, sender_user_id, offered_diamonds, created_at FROM trades WHERE status = 'pending' AND offered_diamonds > 0 ORDER BY created_at, id")
@@ -4244,13 +4245,14 @@ function holdPendingTrades() {
         cancelled += 1;
       } else {
         reservations.hold(row.sender_user_id, TRADE_SOURCE, row.id, row.offered_diamonds);
+        held += 1;
       }
     }
-    if (cancelled > 0) {
+    if (cancelled > 0 || held > 0) {
       db.prepare("INSERT INTO announcements (id, title, body, created_at) VALUES (?, ?, ?, ?)").run(
         crypto.randomUUID(),
         "Byten med diamanter reserveras nu",
-        "Diamanter du erbjuder i ett byte reserveras nu direkt när du skickar det, och kommer tillbaka om bytet inte blir av. Några äldre byten där avsändaren inte längre hade diamanterna kvar har avbrutits.",
+        "Diamanter du erbjuder i ett byte reserveras nu direkt när du skickar det, och kommer tillbaka om bytet inte blir av. Några äldre byten där avsändaren inte längre hade diamanterna kvar kan ha avbrutits.",
         new Date(clock.now()).toISOString(),
       );
     }
