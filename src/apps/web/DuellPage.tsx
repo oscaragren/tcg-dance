@@ -6,7 +6,8 @@ import type { AuthUser } from "../../types/auth";
 import type { DuellListItem, DuellOverview } from "../../types/duell";
 import type { UserSearchResult } from "../../types/game";
 import { answerUtmaning, fetchDuellOverview, sendUtmaning } from "../../utils/duellApi";
-import { searchUsers } from "../../utils/gameApi";
+import { DuelliganSection } from "./DuelliganSection";
+import { fetchFavoriter, searchUsers } from "../../utils/gameApi";
 
 const MIN_INSATS = 5;
 
@@ -31,6 +32,9 @@ function NewUtmaning({ onSent }: { onSent: () => void }) {
   const [insats, setInsats] = useState(String(MIN_INSATS));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [favoriter, setFavoriter] = useState<UserSearchResult[]>([]);
+  useEffect(() => { fetchFavoriter().then(setFavoriter).catch(() => {}); }, []);
 
   useEffect(() => {
     if (target || query.trim().length < 2) { setResults([]); return; }
@@ -61,11 +65,13 @@ function NewUtmaning({ onSent }: { onSent: () => void }) {
       ) : (
         <>
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Sök spelare" aria-label="Sök spelare" />
-          {results.length > 0 && (
+          {(query.trim().length < 2 ? favoriter : results).length > 0 && (
             <ul className="divide-y rounded-lg border">
-              {results.map((u) => (
+              {(query.trim().length < 2 ? favoriter : results).map((u) => (
                 <li key={u.id}>
-                  <button type="button" className="min-h-11 w-full px-3 text-left hover:bg-raised" onClick={() => setTarget(u)}>{u.username}</button>
+                  <button type="button" className="min-h-11 w-full px-3 text-left hover:bg-raised" onClick={() => setTarget(u)}>
+                    {u.isFavorit || query.trim().length < 2 ? "★ " : ""}{u.username}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -134,6 +140,8 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
         <p className="text-sm text-secondary">Fem rundor, högst poäng tar båda insatserna.</p>
       </header>
       {error && <p role="alert" className="px-4 text-sm text-danger">{error}</p>}
+
+      <DuelliganSection reloadKey={overview} />
 
       <Section title="Utmana en spelare"><NewUtmaning onSent={load} /></Section>
 

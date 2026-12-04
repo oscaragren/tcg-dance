@@ -1,4 +1,4 @@
-import type { DuellOverview, DuellView } from "../types/duell";
+import type { Duelligan, DuellOverview, DuellView } from "../types/duell";
 import { fetchGameState, requestJson } from "./gameApi";
 
 const post = <T,>(path: string, body?: unknown) =>
@@ -22,3 +22,5 @@ export const answerUtmaning = (id: string, verb: "accept" | "decline" | "cancel"
 
 export const playSpelkort = (id: string, spelkort: number) =>
   thenRefreshBalance(post<DuellView>(`/api/duell/${id}/play`, { spelkort }));
+
+export const fetchDuelligan = () => requestJson<Duelligan>("/api/duell/duelligan", { method: "GET" });

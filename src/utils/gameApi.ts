@@ -197,6 +197,15 @@ export async function cancelTrade(tradeId: string): Promise<void> {
   await requestJson<unknown>(`/api/trade/${tradeId}/cancel`, { method: "POST" });
 }
 
+/** Favoriter: private, one-way bookmarks. */
+export async function fetchFavoriter(): Promise<UserSearchResult[]> {
+  return (await requestJson<{ favoriter: UserSearchResult[] }>("/api/favoriter", { method: "GET" })).favoriter;
+}
+
+export async function setFavorit(userId: string, favorit: boolean): Promise<void> {
+  await requestJson<unknown>(`/api/favoriter/${encodeURIComponent(userId)}`, { method: favorit ? "PUT" : "DELETE" });
+}
+
 export async function getPlayerProfile(userId: string): Promise<PlayerProfile> {
   return requestJson<PlayerProfile>(`/api/users/${userId}/profile`, { method: "GET" });
 }

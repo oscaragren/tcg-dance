@@ -56,3 +56,10 @@ export type DuellView = {
   rounds: DuellRoundLog[];
   result?: { outcome: "won" | "lost" | "draw"; diamonds: number };
 };
+
+export type DuelliganRow = { username: string; rank: number | null; net: number; duells: number };
+export type Duelligan = {
+  top: (DuelliganRow & { rank: number })[];
+  you: DuelliganRow & { qualified: boolean };
+  weekEndsAt: string;
+};
