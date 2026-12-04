@@ -195,6 +195,15 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     });
   }
 
+  /** A ban cancels every unanswered challenge the player sent, published or received, refunding each Insats. Duells in progress are left alone. */
+  function cancelChallengesOf(userId) {
+    const rows = db.prepare(
+      "SELECT id FROM duells WHERE status = 'pending' AND is_bot = 0 AND (challenger_user_id = ? OR opponent_user_id = ?)",
+    ).all(userId, userId);
+    for (const { id } of rows) closeChallenge(id, "cancelled");
+    return rows.length;
+  }
+
   // ── Play ───────────────────────────────────────────────────────────────────
 
   function startRound(duellId, roundNo, poangkort) {
@@ -397,5 +406,5 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     return other ? `Duell mot ${other}` : "Duell";
   }
 
-  return { startBotduell, challenge, publish, take, listOpen, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, finishDuell, settleExpired };
+  return { startBotduell, challenge, publish, take, listOpen, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, cancelChallengesOf, finishDuell, settleExpired };
 }
