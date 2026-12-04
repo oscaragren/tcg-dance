@@ -11,6 +11,7 @@
 
 /** Reservation source types. One shared place so callers never spell them out. */
 export const TRADE_SOURCE = "trade";
+export const DUELL_SOURCE = "duell";
 
 export class InsufficientDiamonds extends Error {
   constructor() { super("Inte tillräckligt med diamanter."); this.code = "INSUFFICIENT_DIAMONDS"; }
@@ -44,10 +45,14 @@ export function createReservations({ db, clock, logEvent }) {
       logEvent(userId, "diamonds_held", { diamonds: amount, reason: `${sourceType}:${sourceId}` });
     },
 
-    /** Give everything held for the source back to its holder(s). Returns the Diamonds released. */
-    release(sourceType, sourceId) {
+    /**
+     * Give everything held for the source back to its holder(s), or only
+     * `userId`'s share when given. Returns the Diamonds released.
+     */
+    release(sourceType, sourceId, userId = null) {
       let released = 0;
       for (const r of forSource.all(sourceType, sourceId)) {
+        if (userId !== null && r.user_id !== userId) continue;
         adjust.run(r.amount, r.user_id);
         remove.run(r.id);
         logEvent(r.user_id, "diamonds_released", { diamonds: r.amount, reason: `${sourceType}:${sourceId}` });
@@ -57,13 +62,15 @@ export function createReservations({ db, clock, logEvent }) {
     },
 
     /**
-     * Pay everything held for the source to `toUserId` and clear it. Logs
-     * `eventType` (default "trade_diamonds") on the holder, like a Trade always has.
+     * Pay everything held for the source to `toUserId` and clear it (or only
+     * `fromUserId`'s share when given). Logs `eventType` (default
+     * "trade_diamonds") on the holder, like a Trade always has.
      * Returns the Diamonds moved.
      */
-    transfer(sourceType, sourceId, toUserId, eventType = "trade_diamonds") {
+    transfer(sourceType, sourceId, toUserId, eventType = "trade_diamonds", fromUserId = null) {
       let moved = 0;
       for (const r of forSource.all(sourceType, sourceId)) {
+        if (fromUserId !== null && r.user_id !== fromUserId) continue;
         adjust.run(r.amount, toUserId);
         remove.run(r.id);
         logEvent(r.user_id, eventType, { diamonds: r.amount, reason: `${sourceType}:${sourceId}` });

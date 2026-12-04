@@ -1,0 +1,275 @@
+// The Duell service (GLOSSARY: Duell, Utmaning, Insats, Spelkort, Poängkort).
+//
+// A deep module: callers use a handful of verbs (challenge, accept, play, view,
+// overview ...) and never touch the tables, the reservations or the rules. HTTP
+// lives in routes.mjs, the rules in rules.mjs. Every verb runs in one
+// transaction, so state, held Diamonds and payouts can never disagree.
+//
+// Extension points for later tickets:
+//  - Öppen utmaning: a `duells` row with a NULL opponent and status "pending";
+//    `startDuell` is the single place a pending row becomes an active Duell.
+//  - Deadlines / expiry: call `finishDuell(id, winner)` or `closeChallenge(id,
+//    "expired")`; both already settle the held Diamonds.
+//  - Botduell: its own source of moves and payout, reusing rules.mjs.
+//  - History / records: finished rows keep `result`, `finished_at` and rounds.
+
+import crypto from "node:crypto";
+import { InsufficientDiamonds, DUELL_SOURCE } from "../reservations.mjs";
+import {
+  MAX_DUELLS_IN_PROGRESS, MIN_INSATS, ROUNDS, SPELKORT,
+  isSpelkort, outcome, roundWinner, score, shufflePoangkort,
+} from "./rules.mjs";
+
+export class DuellError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+const limitMessage = (who) =>
+  `${who} har redan ${MAX_DUELLS_IN_PROGRESS} pågående Duell. Avsluta något först.`;
+
+/**
+ * @param {{ db: import("better-sqlite3").Database, clock: { now(): number }, random: () => number,
+ *           reservations: ReturnType<typeof import("../reservations.mjs").createReservations>,
+ *           ensurePlayerState: (userId: string) => void }} deps
+ */
+export function createDuells({ db, clock, random, reservations, ensurePlayerState }) {
+  const nowIso = () => new Date(clock.now()).toISOString();
+
+  const getDuell = db.prepare("SELECT * FROM duells WHERE id = ?");
+  const getUser = db.prepare("SELECT id, username FROM users WHERE id = ?");
+  const roundsOf = db.prepare("SELECT * FROM duell_rounds WHERE duell_id = ? ORDER BY round_no");
+  const countActive = db.prepare(
+    "SELECT COUNT(*) AS n FROM duells WHERE status = 'active' AND (challenger_user_id = ? OR opponent_user_id = ?)",
+  );
+
+  const user = (id) => getUser.get(id) ?? { id, username: "?" };
+  const inTransaction = (fn) => db.transaction(fn)();
+
+  function load(id) {
+    const row = getDuell.get(id);
+    if (!row) throw new DuellError(404, "Duellen hittades inte.");
+    return row;
+  }
+  const isParticipant = (row, userId) => row.challenger_user_id === userId || row.opponent_user_id === userId;
+  const sideOf = (row, userId) => (row.challenger_user_id === userId ? "challenger" : "opponent");
+
+  function requireActiveRoom(userId, who) {
+    if (countActive.get(userId, userId).n >= MAX_DUELLS_IN_PROGRESS) throw new DuellError(409, limitMessage(who));
+  }
+
+  function hold(userId, duellId, insats) {
+    ensurePlayerState(userId);
+    try { reservations.hold(userId, DUELL_SOURCE, duellId, insats); }
+    catch (err) {
+      if (err instanceof InsufficientDiamonds) throw new DuellError(400, err.message);
+      throw err;
+    }
+  }
+
+  // ── Challenges ─────────────────────────────────────────────────────────────
+
+  /** Send an Utmaning to one player and hold the sender's Insats. */
+  function challenge(userId, { opponentUserId, insats }) {
+    if (!Number.isInteger(insats) || insats < MIN_INSATS) {
+      throw new DuellError(400, `Insatsen måste vara ett heltal på minst ${MIN_INSATS} diamanter.`);
+    }
+    if (typeof opponentUserId !== "string" || !opponentUserId) throw new DuellError(400, "Välj en spelare att utmana.");
+    if (opponentUserId === userId) throw new DuellError(400, "Du kan inte utmana dig själv.");
+    if (!getUser.get(opponentUserId)) throw new DuellError(404, "Spelaren hittades inte.");
+    const id = crypto.randomUUID();
+    inTransaction(() => {
+      requireActiveRoom(userId, "Du");
+      db.prepare(
+        "INSERT INTO duells (id, challenger_user_id, opponent_user_id, insats, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)",
+      ).run(id, userId, opponentUserId, insats, nowIso());
+      hold(userId, id, insats);
+    });
+    return { duellId: id };
+  }
+
+  function pendingFor(id) {
+    const row = load(id);
+    if (row.status !== "pending") throw new DuellError(409, "Utmaningen är inte längre aktiv.");
+    return row;
+  }
+
+  /** Ends an unanswered challenge as declined / cancelled / expired and refunds the sender. */
+  function closeChallenge(id, status) {
+    const changed = db.prepare("UPDATE duells SET status = ?, finished_at = ? WHERE id = ? AND status = 'pending'")
+      .run(status, nowIso(), id).changes;
+    if (changed === 0) return false;
+    reservations.release(DUELL_SOURCE, id);
+    return true;
+  }
+
+  /** The receiver takes the Utmaning: their Insats is held and the Duell starts. */
+  function accept(userId, id) {
+    inTransaction(() => {
+      const row = pendingFor(id);
+      if (row.opponent_user_id !== userId) throw new DuellError(403, "Utmaningen är inte till dig.");
+      requireActiveRoom(userId, "Du");
+      requireActiveRoom(row.challenger_user_id, user(row.challenger_user_id).username);
+      hold(userId, id, row.insats);
+      startDuell(row);
+    });
+  }
+
+  function decline(userId, id) {
+    inTransaction(() => {
+      const row = pendingFor(id);
+      if (row.opponent_user_id !== userId) throw new DuellError(403, "Utmaningen är inte till dig.");
+      closeChallenge(id, "declined");
+    });
+  }
+
+  function cancel(userId, id) {
+    inTransaction(() => {
+      const row = pendingFor(id);
+      if (row.challenger_user_id !== userId) throw new DuellError(403, "Bara den som skickade utmaningen kan avbryta den.");
+      closeChallenge(id, "cancelled");
+    });
+  }
+
+  // ── Play ───────────────────────────────────────────────────────────────────
+
+  function startRound(duellId, roundNo, poangkort) {
+    db.prepare("INSERT INTO duell_rounds (duell_id, round_no, poangkort, started_at) VALUES (?, ?, ?, ?)")
+      .run(duellId, roundNo, poangkort, nowIso());
+  }
+
+  /** The one place a pending challenge becomes an active Duell, with its secret Poängkort order. */
+  function startDuell(row) {
+    const order = shufflePoangkort(random);
+    db.prepare("UPDATE duells SET status = 'active', started_at = ?, poang_order = ? WHERE id = ?")
+      .run(nowIso(), JSON.stringify(order), row.id);
+    startRound(row.id, 1, order[0]);
+  }
+
+  const toResolved = (r) => ({
+    round: r.round_no, poangkort: r.poangkort,
+    challengerSpelkort: r.challenger_spelkort, opponentSpelkort: r.opponent_spelkort,
+  });
+  const isResolved = (r) => r.challenger_spelkort !== null && r.opponent_spelkort !== null;
+
+  /** Play one Spelkort in the current round; resolves the round (and the Duell) when both have played. */
+  function play(userId, id, spelkort) {
+    if (!isSpelkort(spelkort)) throw new DuellError(400, "Välj ett av dina Spelkort.");
+    inTransaction(() => {
+      const row = load(id);
+      if (!isParticipant(row, userId)) throw new DuellError(404, "Duellen hittades inte.");
+      if (row.status !== "active") throw new DuellError(409, "Duellen pågår inte.");
+      const side = sideOf(row, userId);
+      const rounds = roundsOf.all(id);
+      const current = rounds[rounds.length - 1];
+      if (current[`${side}_spelkort`] !== null) throw new DuellError(409, "Du har redan spelat den här rundan.");
+      if (rounds.some((r) => r[`${side}_spelkort`] === spelkort)) throw new DuellError(409, "Du har redan spelat det Spelkortet.");
+      db.prepare(`UPDATE duell_rounds SET ${side}_spelkort = ? WHERE duell_id = ? AND round_no = ?`)
+        .run(spelkort, id, current.round_no);
+      const updated = roundsOf.all(id);
+      if (!isResolved(updated[updated.length - 1])) return;
+      if (updated.length < ROUNDS) {
+        startRound(id, updated.length + 1, JSON.parse(row.poang_order)[updated.length]);
+        return;
+      }
+      finishDuell(id, outcome(score(updated.map(toResolved))));
+    });
+  }
+
+  /**
+   * Ends an active Duell and pays out: `winner` is "challenger", "opponent" or
+   * "draw" (both Insatser back). The loser's Insats moves to the winner (logged
+   * as moving between players), the winner's own Insats is released.
+   */
+  function finishDuell(id, winner) {
+    const row = load(id);
+    db.prepare("UPDATE duells SET status = 'finished', finished_at = ?, result = ? WHERE id = ? AND status = 'active'")
+      .run(nowIso(), winner, id);
+    if (winner === "draw") { reservations.release(DUELL_SOURCE, id); return; }
+    const winnerId = winner === "challenger" ? row.challenger_user_id : row.opponent_user_id;
+    const loserId = winner === "challenger" ? row.opponent_user_id : row.challenger_user_id;
+    reservations.release(DUELL_SOURCE, id, winnerId);
+    reservations.transfer(DUELL_SOURCE, id, winnerId, "duell_diamonds", loserId);
+  }
+
+  // ── Views ──────────────────────────────────────────────────────────────────
+
+  const handFor = (rounds, side, visibleRounds) => SPELKORT.map((s) => ({
+    ...s, used: visibleRounds(rounds).some((r) => r[`${side}_spelkort`] === s.rank),
+  }));
+
+  /** One Duell as the given participant may see it: the opponent's current Spelkort is never included. */
+  function view(userId, id) {
+    const row = getDuell.get(id);
+    if (!row || !isParticipant(row, userId)) throw new DuellError(404, "Duellen hittades inte.");
+    const me = sideOf(row, userId);
+    const them = me === "challenger" ? "opponent" : "challenger";
+    const otherId = me === "challenger" ? row.opponent_user_id : row.challenger_user_id;
+    const rounds = row.status === "pending" ? [] : roundsOf.all(id);
+    const resolved = rounds.filter(isResolved);
+    const current = row.status === "active" ? rounds[rounds.length - 1] : null;
+    const total = score(resolved.map(toResolved));
+    const out = {
+      id, status: row.status, insats: row.insats,
+      you: user(userId), opponent: user(otherId),
+      spelkort: SPELKORT,
+      round: current ? current.round_no : null,
+      poangkort: current ? current.poangkort : null,
+      youPlayed: current ? current[`${me}_spelkort`] !== null : false,
+      opponentPlayed: current ? current[`${them}_spelkort`] !== null : false,
+      yourHand: handFor(rounds, me, (rs) => rs),
+      opponentHand: handFor(rounds, them, (rs) => rs.filter(isResolved)),
+      score: { you: total[me], opponent: total[them] },
+      rounds: resolved.map((r) => {
+        const w = roundWinner(r.challenger_spelkort, r.opponent_spelkort);
+        return {
+          round: r.round_no, poangkort: r.poangkort,
+          you: r[`${me}_spelkort`], opponent: r[`${them}_spelkort`],
+          winner: w === null ? null : w === me ? "you" : "opponent",
+        };
+      }),
+      createdAt: row.created_at,
+    };
+    if (row.status === "finished") {
+      out.result = row.result === "draw"
+        ? { outcome: "draw", diamonds: 0 }
+        : row.result === me ? { outcome: "won", diamonds: row.insats } : { outcome: "lost", diamonds: -row.insats };
+    }
+    return out;
+  }
+
+  const listFor = db.prepare(
+    "SELECT id FROM duells WHERE status IN ('pending', 'active') AND (challenger_user_id = ? OR opponent_user_id = ?) ORDER BY created_at, id",
+  );
+
+  /** The Duell tab: incoming and sent Utmaningar and Duells in progress. */
+  function overview(userId) {
+    const out = { incoming: [], sent: [], inProgress: [], badge: 0 };
+    for (const { id } of listFor.all(userId, userId)) {
+      const row = getDuell.get(id);
+      const v = view(userId, id);
+      const item = {
+        id, insats: row.insats, createdAt: row.created_at,
+        challenger: user(row.challenger_user_id), opponent: user(row.opponent_user_id),
+      };
+      if (row.status === "active") {
+        out.inProgress.push({ ...item, round: v.round, score: v.score, youPlayed: v.youPlayed, yourMove: !v.youPlayed });
+      } else if (row.opponent_user_id === userId) out.incoming.push(item);
+      else out.sent.push(item);
+    }
+    // Duells waiting on the player's move plus incoming Utmaningar: the Duell tab's badge.
+    out.badge = out.incoming.length + out.inProgress.filter((d) => d.yourMove).length;
+    return out;
+  }
+
+  /** Label for what a reservation held for Duell `id` is for, as `userId` sees it. */
+  function reservationLabel(userId, id) {
+    const row = getDuell.get(id);
+    if (!row) return "Duell";
+    const otherId = row.challenger_user_id === userId ? row.opponent_user_id : row.challenger_user_id;
+    const other = otherId ? user(otherId).username : null;
+    if (row.status === "pending") return other ? `Utmaning till ${other}` : "Öppen utmaning";
+    return other ? `Duell mot ${other}` : "Duell";
+  }
+
+  return { challenge, accept, decline, cancel, play, view, overview, reservationLabel, closeChallenge, finishDuell };
+}

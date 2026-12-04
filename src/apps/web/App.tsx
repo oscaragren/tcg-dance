@@ -8,6 +8,7 @@ import { HowItWorks } from "../../components/web/HowItWorks";
 import { Faq } from "../../components/web/Faq";
 import { Footer } from "../../components/web/Footer";
 import { fetchCurrentUser, logoutUser } from "../../utils/authApi";
+import { fetchDuellOverview } from "../../utils/duellApi";
 import { DIAMONDS_EVENT, RESERVED_EVENT, MAINTENANCE_EVENT, fetchChests, fetchGameState, fetchIncomingTradeCount, fetchMaintenance, type MaintenanceStatus } from "../../utils/gameApi";
 import MaintenancePage from "./MaintenancePage";
 import type { AuthUser } from "../../types/auth";
@@ -24,6 +25,8 @@ import { TopplistaPage } from "./TopplistaPage";
 import { JulkalenderPage } from "./JulkalenderPage";
 import { PlayerCollectionPage } from "./PlayerCollectionPage";
 import { AdminPage } from "./AdminPage";
+import { DuellPage } from "./DuellPage";
+import { DuellGamePage } from "./DuellGamePage";
 import { featuredCollection } from "../../data/packs";
 
 
@@ -59,6 +62,7 @@ export default function App() {
   const [pendingTradeCount, setPendingTradeCount] = useState(0);
   const [diamonds, setDiamonds] = useState<number | null>(null);
   const [reserved, setReserved] = useState(0);
+  const [duellBadge, setDuellBadge] = useState(0);
   const [hasReadyChest, setHasReadyChest] = useState(false);
   const [maintenance, setMaintenance] = useState<MaintenanceStatus | null>(null);
   const location = useLocation();
@@ -120,6 +124,18 @@ export default function App() {
     return () => { cancelled = true; clearInterval(timer); };
   }, [currentUser, location.pathname]);
 
+  // "Duell" badge: Duells waiting on the player's move plus incoming Utmaningar.
+  useEffect(() => {
+    if (!currentUser) { setDuellBadge(0); return; }
+    let cancelled = false;
+    function refresh() {
+      fetchDuellOverview().then(({ badge }) => { if (!cancelled) setDuellBadge(badge); }).catch(() => {});
+    }
+    refresh();
+    const timer = setInterval(refresh, TRADE_BADGE_POLL_MS);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [currentUser, location.pathname]);
+
   // Keep the "Samling" chest dot fresh: refresh on every navigation (so it
   // clears as soon as a ready chest is collected) and on a slow timer while
   // the tab is open, same pattern as the "Byte" badge above.
@@ -170,6 +186,7 @@ export default function App() {
     setPendingTradeCount(0);
     setDiamonds(null);
     setHasReadyChest(false);
+    setDuellBadge(0);
   }
 
   if (maintenance?.on && !/^\/admin(\/|$)/.test(location.pathname)) {
@@ -209,6 +226,7 @@ export default function App() {
         diamonds={diamonds}
         reservedDiamonds={reserved}
         hasReadyChest={hasReadyChest}
+        duellBadge={duellBadge}
       />
       {currentUser?.bannedUntil && (
         <BanBanner
@@ -229,6 +247,8 @@ export default function App() {
         <Route path="/byte"     element={<TradePage currentUser={currentUser} />} />
         <Route path="/byte/ny"  element={<NewTradePage currentUser={currentUser} />} />
         <Route path="/byte/marknad" element={<Navigate to="/byte" replace />} />
+        <Route path="/duell"    element={<DuellPage currentUser={currentUser} />} />
+        <Route path="/duell/:id" element={<DuellGamePage currentUser={currentUser} />} />
         <Route path="/spelare/:userId" element={<PlayerCollectionPage currentUser={currentUser} />} />
         <Route path="/auth"                  element={<AuthPage onLogin={handleLogin} />} />
         <Route path="/aterstall-losenord"   element={<ResetPasswordPage />} />
@@ -236,7 +256,7 @@ export default function App() {
         <Route path="/admin"                 element={<AdminPage />} />
       </Routes>
       <Footer />
-      {currentUser && <BottomTabBar pendingTradeCount={pendingTradeCount} hasReadyChest={hasReadyChest} />}
+      {currentUser && <BottomTabBar pendingTradeCount={pendingTradeCount} hasReadyChest={hasReadyChest} duellBadge={duellBadge} />}
     </div>
   );
 }

@@ -7,7 +7,9 @@ import jwt from "jsonwebtoken";
 import { loadGameCatalog } from "./gameCatalog.mjs";
 import { runRelaunchMigration, readRelaunchMigrationMarker } from "./relaunch-migration.mjs";
 import { buildAchievementDefinitions, computeAchievementProgress } from "./achievements.mjs";
-import { createReservations, InsufficientDiamonds, TRADE_SOURCE } from "./reservations.mjs";
+import { createReservations, InsufficientDiamonds, TRADE_SOURCE, DUELL_SOURCE } from "./reservations.mjs";
+import { createDuells } from "./duell/duell.mjs";
+import { registerDuellRoutes } from "./duell/routes.mjs";
 import { getMaintenance, setMaintenance, liftMaintenanceIfDue } from "./maintenance.mjs";
 import { LUCKA_COUNT, luckaDate, luckaDayOn, julkalenderProblems } from "./julkalender.mjs";
 
@@ -799,8 +801,14 @@ function reservationLabel(userId, r) {
     const other = stmtTradeCounterpart.get(userId, r.sourceId)?.username;
     return other ? `Byte med ${other}` : "Byte";
   }
+  if (r.sourceType === DUELL_SOURCE) return duells.reservationLabel(userId, r.sourceId);
   return "Reserverade diamanter";
 }
+
+// ── Duell ─────────────────────────────────────────────────────────────────────
+// Rules, state and payouts live in server/duell/; this only wires it in.
+const duells = createDuells({ db, clock, random, reservations, ensurePlayerState });
+registerDuellRoutes(app, { authed, duells });
 
 // Reserverade diamanter: every open reservation and what it is for.
 app.get("/api/game/reserved-diamonds", authed, (request, response) => {
@@ -3615,7 +3623,7 @@ app.get("/api/admin/diamond-flow", requireAdmin, (request, response) => {
     if (e.type !== "admin_grant" && !FLOW_HELD_TYPES[e.type]) d.activePlayers.add(e.user_id);
     if (FLOW_SOURCE_BY_TYPE[e.type]) { d.sources[FLOW_SOURCE_BY_TYPE[e.type]] += e.diamonds; d.earned += e.diamonds; }
     else if (FLOW_SINK_BY_TYPE[e.type]) { d.sinks[FLOW_SINK_BY_TYPE[e.type]] += e.diamonds; d.spent += e.diamonds; }
-    else if (e.type === "trade_diamonds") d.tradeDiamonds += e.diamonds;
+    else if (e.type === "trade_diamonds" || e.type === "duell_diamonds") d.tradeDiamonds += e.diamonds;
     else if (FLOW_HELD_TYPES[e.type]) d[FLOW_HELD_TYPES[e.type]] += e.diamonds;
   }
   const rows = [...byDay.values()].map((d) => {

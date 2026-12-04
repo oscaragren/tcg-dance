@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronDown, Home, Layers, LogOut, ShieldCheck, Store, Trophy, User, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, Swords, Home, Layers, LogOut, ShieldCheck, Store, Trophy, User, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { Button } from "../shared/ui/button";
@@ -17,6 +17,8 @@ type HeaderProps = {
   reservedDiamonds?: number;
   /** At least one Chest is ready to collect; drives the dot on the Butik tab. */
   hasReadyChest?: boolean;
+  /** Duells waiting on the player's move plus incoming Utmaningar; drives the count on the Duell tab. */
+  duellBadge?: number;
 };
 
 type Tab = {
@@ -31,6 +33,7 @@ const TABS: Tab[] = [
   { to: "/butik", label: "Butik", icon: Store },
   { to: "/samling", label: "Samling", icon: Layers },
   { to: "/byte", label: "Byte", icon: ArrowLeftRight },
+  { to: "/duell", label: "Duell", icon: Swords },
   { to: "/topplista", label: "Topplista", icon: Trophy },
 ];
 
@@ -108,11 +111,11 @@ function DiamondBalance({ diamonds, reserved }: { diamonds: number | null; reser
 }
 
 /** Coral count badge: incoming Trades on the Byte tab. */
-function CountBadge({ count }: { count: number }) {
+function CountBadge({ count, label = "nya byteförfrågningar" }: { count: number; label?: string }) {
   return (
     <span
       className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold leading-none text-accent-on"
-      aria-label={`${count} nya byteförfrågningar`}
+      aria-label={`${count} ${label}`}
     >
       {count > 9 ? "9+" : count}
     </span>
@@ -130,8 +133,9 @@ function ReadyDot() {
   );
 }
 
-function tabIndicator(tab: Tab, pendingTradeCount: number, hasReadyChest: boolean) {
+function tabIndicator(tab: Tab, pendingTradeCount: number, hasReadyChest: boolean, duellBadge: number) {
   if (tab.to === "/byte" && pendingTradeCount > 0) return <CountBadge count={pendingTradeCount} />;
+  if (tab.to === "/duell" && duellBadge > 0) return <CountBadge count={duellBadge} label="Duell som väntar på dig" />;
   if (tab.to === "/butik" && hasReadyChest) return <ReadyDot />;
   return null;
 }
@@ -196,7 +200,7 @@ function ProfileMenu({ username, onLogout }: { username: string; onLogout: () =>
 }
 
 /** Slim top bar. On ≥1024px the tabs sit in it; on phones they live in the BottomTabBar. */
-export function Header({ username, onLogout, pendingTradeCount = 0, diamonds = null, reservedDiamonds = 0, hasReadyChest = false }: HeaderProps) {
+export function Header({ username, onLogout, pendingTradeCount = 0, diamonds = null, reservedDiamonds = 0, hasReadyChest = false, duellBadge = 0 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-50 border-b bg-background/90 backdrop-blur-sm">
       <div className="container mx-auto flex min-h-14 items-center justify-between gap-2 px-4 sm:gap-4 lg:px-6">
@@ -219,7 +223,7 @@ export function Header({ username, onLogout, pendingTradeCount = 0, diamonds = n
                   }
                 >
                   {tab.label}
-                  {tabIndicator(tab, pendingTradeCount, hasReadyChest)}
+                  {tabIndicator(tab, pendingTradeCount, hasReadyChest, duellBadge)}
                 </NavLink>
               ))}
             </nav>
@@ -248,13 +252,13 @@ export function Header({ username, onLogout, pendingTradeCount = 0, diamonds = n
 }
 
 /** Bottom tab bar, phones only. The active tab is coral; Byte shows the incoming Trade count and Butik a dot when a Chest is ready. */
-export function BottomTabBar({ pendingTradeCount = 0, hasReadyChest = false }: Pick<HeaderProps, "pendingTradeCount" | "hasReadyChest">) {
+export function BottomTabBar({ pendingTradeCount = 0, hasReadyChest = false, duellBadge = 0 }: Pick<HeaderProps, "pendingTradeCount" | "hasReadyChest" | "duellBadge">) {
   return (
     <nav
       aria-label="Huvudmeny"
       className="fixed inset-x-0 bottom-0 z-50 border-t bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <ul className="mx-auto grid max-w-xl grid-cols-5">
+      <ul className="mx-auto grid max-w-xl grid-cols-6">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           return (
@@ -272,6 +276,9 @@ export function BottomTabBar({ pendingTradeCount = 0, hasReadyChest = false }: P
                   <Icon className="h-6 w-6" aria-hidden />
                   {tab.to === "/byte" && pendingTradeCount > 0 && (
                     <span className="absolute -right-3 -top-2"><CountBadge count={pendingTradeCount} /></span>
+                  )}
+                  {tab.to === "/duell" && duellBadge > 0 && (
+                    <span className="absolute -right-3 -top-2"><CountBadge count={duellBadge} label="Duell som väntar på dig" /></span>
                   )}
                   {tab.to === "/butik" && hasReadyChest && (
                     <span className="absolute -right-2 -top-1"><ReadyDot /></span>

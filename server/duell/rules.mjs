@@ -1,0 +1,53 @@
+// The rules of a Duell (GLOSSARY): pure functions and constants, no database,
+// clock or HTTP. Everything that decides who wins a round or a Duell lives here
+// so the service and the tests share one definition, and later variants
+// (Botduell, deadlines) reuse it unchanged.
+
+/** The five Spelkort, weakest to strongest. `label` is the only thing players see, so renaming one is a one-line change. */
+export const SPELKORT = [
+  { rank: 1, label: "a" },
+  { rank: 2, label: "b" },
+  { rank: 3, label: "c" },
+  { rank: 4, label: "d" },
+  { rank: 5, label: "e" },
+];
+
+/** Poängkort are worth 1..ROUNDS points and each is used once, so a Duell has this many rounds. */
+export const ROUNDS = SPELKORT.length;
+
+export const MIN_INSATS = 5;
+export const MAX_DUELLS_IN_PROGRESS = 5;
+
+export const isSpelkort = (value) => Number.isInteger(value) && value >= 1 && value <= SPELKORT.length;
+
+/** The Poängkort 1..5 in a random order (Fisher-Yates) from the injected random source. */
+export function shufflePoangkort(random) {
+  const cards = Array.from({ length: ROUNDS }, (_, i) => i + 1);
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  return cards;
+}
+
+/** Who takes a round: "challenger", "opponent", or null when the Spelkort are equal. */
+export function roundWinner(challengerSpelkort, opponentSpelkort) {
+  if (challengerSpelkort === opponentSpelkort) return null;
+  return challengerSpelkort > opponentSpelkort ? "challenger" : "opponent";
+}
+
+/** Total points of both sides over resolved rounds `{ poangkort, challengerSpelkort, opponentSpelkort }`. */
+export function score(rounds) {
+  const total = { challenger: 0, opponent: 0 };
+  for (const r of rounds) {
+    const winner = roundWinner(r.challengerSpelkort, r.opponentSpelkort);
+    if (winner) total[winner] += r.poangkort;
+  }
+  return total;
+}
+
+/** The result of a finished Duell: "challenger", "opponent" or "draw". */
+export function outcome(total) {
+  if (total.challenger === total.opponent) return "draw";
+  return total.challenger > total.opponent ? "challenger" : "opponent";
+}
