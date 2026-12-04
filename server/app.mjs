@@ -843,7 +843,11 @@ const settleDuelligan = () => {
 };
 
 // Everything with a deadline: Trades (7 days) and Duells (24 h per round, 48 h per Utmaning).
-function settleExpired() { settleExpiredTrades(); duells.settleExpired(); }
+function settleExpired() {
+  liftMaintenanceIfDue(db, clock.now());
+  if (getMaintenance(db).on) return; // nothing expires while the game is closed
+  settleExpiredTrades(); duells.settleExpired();
+}
 
 // Reserverade diamanter: every open reservation and what it is for.
 app.get("/api/game/reserved-diamonds", authed, (request, response) => {
@@ -2693,7 +2697,7 @@ app.put("/api/admin/maintenance", requireAdmin, (request, response) => {
     reopen = new Date(reopensAt).toISOString();
   }
   const text = typeof note === "string" && note.trim() ? note.trim().slice(0, 200) : null;
-  response.json(setMaintenance(db, { on, reopensAt: reopen, note: text }));
+  response.json(setMaintenance(db, { on, reopensAt: reopen, note: text, nowMs: clock.now() }));
 });
 
 // ── Top-ups ───────────────────────────────────────────────────────────────────
