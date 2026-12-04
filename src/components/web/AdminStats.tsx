@@ -172,7 +172,7 @@ export function AdminStatsPanel({ onOpenUser }: { onOpenUser: (userId: string) =
   if (!stats) return <p className="text-sm text-secondary pt-2">Laddar statistik...</p>;
 
   const { totals, diamondFlow: flow } = stats;
-  const earned = flow.daily + flow.eventGifts + flow.streakBonus + flow.weeklyGoals + flow.achievements + flow.chestRewards + flow.starterRewards + flow.comebackGifts + flow.julkalender;
+  const earned = flow.daily + flow.eventGifts + flow.streakBonus + flow.weeklyGoals + flow.achievements + flow.chestRewards + flow.starterRewards + flow.comebackGifts + flow.julkalender + flow.duelligan;
   const spent = flow.packs + flow.chests + flow.slots;
 
   return (

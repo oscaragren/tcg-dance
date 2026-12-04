@@ -314,7 +314,21 @@ export type WaitingItem =
   | { type: "daily"; id: "daily"; diamonds: number }
   | { type: "starter_pack"; id: "starter-pack"; collectionId: string; label: string }
   | { type: "starter_step"; id: string; title: string; reward: number }
-  | { type: "comeback_gift"; id: "comeback-gift"; diamonds: number };
+  | { type: "comeback_gift"; id: "comeback-gift"; diamonds: number }
+  | { type: "duelligan_prize"; id: string; prize: DuelliganPrize };
+
+/** A Duelligan prize in Väntar på dig. Packs are opened one at a time from a Collection the player picks. */
+export type DuelliganPrize = {
+  id: string;
+  rank: number;
+  diamonds: number;
+  chestType: "bronze" | "silver" | "gold" | null;
+  packsTotal: number;
+  packsLeft: number;
+  collected: boolean;
+  /** Collections whose Pack is on sale now. */
+  collectionIds: string[];
+};
 
 /** The one-time "Välkommen tillbaka" summary for a returning player. */
 export type ComebackSummary = {

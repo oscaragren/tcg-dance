@@ -370,6 +370,26 @@ db.exec(`
     card_ids   TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY (year, day, user_id)
   );
+  -- Duelligan payouts: one row per settled week (its final top, kept for "last
+  -- week") and one prize per winner. A prize stays until its Packs are opened.
+  CREATE TABLE IF NOT EXISTS duelligan_weeks (
+    week_start TEXT PRIMARY KEY,
+    week_end   TEXT NOT NULL,
+    settled_at TEXT NOT NULL,
+    top        TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS duelligan_prizes (
+    id           TEXT PRIMARY KEY,
+    week_start   TEXT NOT NULL,
+    user_id      TEXT NOT NULL,
+    rank         INTEGER NOT NULL,
+    diamonds     INTEGER NOT NULL,
+    chest_type   TEXT,
+    packs_total  INTEGER NOT NULL DEFAULT 0,
+    packs_opened INTEGER NOT NULL DEFAULT 0,
+    collected_at TEXT,
+    UNIQUE (week_start, user_id)
+  );
   CREATE TABLE IF NOT EXISTS event_gift_claims (
     event_id   TEXT NOT NULL,
     user_id    TEXT NOT NULL,
