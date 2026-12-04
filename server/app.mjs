@@ -3602,6 +3602,7 @@ app.post("/api/admin/users/:id/ban", requireAdmin, (request, response) => {
       .prepare("SELECT id FROM trades WHERE status = 'pending' AND (sender_user_id = ? OR receiver_user_id = ?)")
       .all(userId, userId);
     for (const { id } of pending) closeTrade(id, "cancelled");
+    duells.cancelChallengesOf(userId);
     return pending.length;
   })();
 
