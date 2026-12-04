@@ -1,3 +1,4 @@
+import type { DanceCard } from "../types/danceCard";
 import type { Duelligan, DuellOverview, DuellView, OpenUtmaning } from "../types/duell";
 import { fetchGameState, requestJson } from "./gameApi";
 
@@ -32,3 +33,10 @@ export const publishOpenUtmaning = (insats: number) =>
   thenRefreshBalance(post<{ duellId: string }>("/api/duell/open", { insats }));
 export const takeOpenUtmaning = (id: string) =>
   thenRefreshBalance(post<{ duell: DuellView }>(`/api/duell/open/${id}/take`));
+
+export const collectDuelligan = (prizeId: string) =>
+  thenRefreshBalance(post<{ diamondsAwarded: number; chest: { diamonds: number; cards: DanceCard[] } | null }>(
+    `/api/duell/prizes/${prizeId}/collect`));
+
+export const openDuelligan = (prizeId: string, collectionId: string) =>
+  thenRefreshBalance(post<{ cards: DanceCard[] }>(`/api/duell/prizes/${prizeId}/packs`, { collectionId }));

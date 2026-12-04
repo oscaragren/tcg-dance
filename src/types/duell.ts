@@ -71,4 +71,6 @@ export type Duelligan = {
   top: (DuelliganRow & { rank: number })[];
   you: DuelliganRow & { qualified: boolean };
   weekEndsAt: string;
+  /** The previous week's final top (ties at 10th included), once its prizes are paid. */
+  lastWeek: { endedAt: string; top: (DuelliganRow & { rank: number })[] } | null;
 };

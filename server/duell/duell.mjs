@@ -16,8 +16,8 @@
 import crypto from "node:crypto";
 import { InsufficientDiamonds, DUELL_SOURCE } from "../reservations.mjs";
 import {
-  CHALLENGE_MS, MAX_DUELLS_IN_PROGRESS, MAX_OPEN_CHALLENGES, MIN_INSATS, ROUNDS, SPELKORT,
-  deadlineResult, isSpelkort, outcome, roundDeadline, roundWinner, score, shufflePoangkort,
+  BOT_INSATS, BOT_NAME, BOT_WIN_PAYOUT, CHALLENGE_MS, MAX_DUELLS_IN_PROGRESS, MAX_OPEN_CHALLENGES, MIN_INSATS, ROUNDS, SPELKORT,
+  botPick, deadlineResult, isSpelkort, outcome, roundDeadline, roundWinner, score, shufflePoangkort,
 } from "./rules.mjs";
 
 export class DuellError extends Error {
@@ -39,10 +39,16 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
   const getUser = db.prepare("SELECT id, username FROM users WHERE id = ?");
   const roundsOf = db.prepare("SELECT * FROM duell_rounds WHERE duell_id = ? ORDER BY round_no");
   const countActive = db.prepare(
-    "SELECT COUNT(*) AS n FROM duells WHERE status = 'active' AND (challenger_user_id = ? OR opponent_user_id = ?)",
+    "SELECT COUNT(*) AS n FROM duells WHERE status = 'active' AND is_bot = 0 AND (challenger_user_id = ? OR opponent_user_id = ?)",
   );
 
   const user = (id) => getUser.get(id) ?? { id, username: "?" };
+  const bot = { id: null, username: BOT_NAME };
+  /** The participant `id` of a Duell row: the bar's bot when the Duell is a Botduell and the slot is empty. */
+  const who = (row, id) => (row.is_bot && id === null ? bot : user(id));
+  const botDuellInProgress = db.prepare(
+    "SELECT 1 FROM duells WHERE is_bot = 1 AND status = 'active' AND challenger_user_id = ? LIMIT 1",
+  );
   const inTransaction = (fn) => db.transaction(fn)();
 
   function load(id) {
@@ -53,7 +59,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
   const isParticipant = (row, userId) => row.challenger_user_id === userId || row.opponent_user_id === userId;
   const sideOf = (row, userId) => (row.challenger_user_id === userId ? "challenger" : "opponent");
 
-  const countOpen = db.prepare("SELECT COUNT(*) AS n FROM duells WHERE status = 'pending' AND challenger_user_id = ?");
+  const countOpen = db.prepare("SELECT COUNT(*) AS n FROM duells WHERE status = 'pending' AND is_bot = 0 AND challenger_user_id = ?");
   function requireOpenRoom(userId) {
     if (countOpen.get(userId).n >= MAX_OPEN_CHALLENGES) {
       throw new DuellError(409, `Du har redan ${MAX_OPEN_CHALLENGES} öppna utmaningar. Avbryt eller vänta på en först.`);
@@ -134,7 +140,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     });
   }
 
-  const openRows = db.prepare("SELECT * FROM duells WHERE status = 'pending' AND opponent_user_id IS NULL");
+  const openRows = db.prepare("SELECT * FROM duells WHERE status = 'pending' AND opponent_user_id IS NULL AND is_bot = 0");
 
   /** Every open Öppen utmaning, by Insats (default, biggest first) or by date (newest first). */
   function listOpen(userId, sort = "insats") {
@@ -192,8 +198,25 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
   // ── Play ───────────────────────────────────────────────────────────────────
 
   function startRound(duellId, roundNo, poangkort) {
-    db.prepare("INSERT INTO duell_rounds (duell_id, round_no, poangkort, started_at) VALUES (?, ?, ?, ?)")
-      .run(duellId, roundNo, poangkort, nowIso());
+    const isBot = getDuell.get(duellId).is_bot === 1;
+    // The bot plays its Spelkort the moment the round starts; the view keeps it hidden until the player has played.
+    const botSpelkort = isBot ? botPick(random, roundsOf.all(duellId).map((r) => r.opponent_spelkort)) : null;
+    db.prepare("INSERT INTO duell_rounds (duell_id, round_no, poangkort, opponent_spelkort, started_at) VALUES (?, ?, ?, ?, ?)")
+      .run(duellId, roundNo, poangkort, botSpelkort, nowIso());
+  }
+
+  /** Start a Botduell: hold the fixed Insats and begin at once, the bot having already played round 1. */
+  function startBotduell(userId) {
+    const id = crypto.randomUUID();
+    inTransaction(() => {
+      if (botDuellInProgress.get(userId)) throw new DuellError(409, "Du har redan en pågående Botduell.");
+      db.prepare(
+        "INSERT INTO duells (id, challenger_user_id, opponent_user_id, insats, status, created_at, is_bot) VALUES (?, ?, NULL, ?, 'pending', ?, 1)",
+      ).run(id, userId, BOT_INSATS, nowIso());
+      hold(userId, id, BOT_INSATS);
+      startDuell(load(id));
+    });
+    return { duellId: id };
   }
 
   /** The one place a pending challenge becomes an active Duell, with its secret Poängkort order. */
@@ -244,6 +267,14 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     db.prepare("UPDATE duells SET status = 'finished', finished_at = ?, result = ? WHERE id = ? AND status = 'active'")
       .run(nowIso(), winner, id);
     if (winner === "draw") { reservations.release(DUELL_SOURCE, id); return; }
+    if (row.is_bot) {
+      // Not zero-sum: the bar pays 2 on top of a won Insats, or keeps a lost one.
+      if (winner === "challenger") {
+        reservations.release(DUELL_SOURCE, id);
+        reservations.credit(row.challenger_user_id, BOT_WIN_PAYOUT - row.insats, "botduell_created", `${DUELL_SOURCE}:${id}`);
+      } else reservations.consume(DUELL_SOURCE, id, "botduell_kept");
+      return;
+    }
     const winnerId = winner === "challenger" ? row.challenger_user_id : row.opponent_user_id;
     const loserId = winner === "challenger" ? row.opponent_user_id : row.challenger_user_id;
     reservations.release(DUELL_SOURCE, id, winnerId);
@@ -300,7 +331,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     const total = score(resolved.map(toResolved));
     const out = {
       id, status: row.status, insats: row.insats,
-      you: user(userId), opponent: user(otherId),
+      you: user(userId), opponent: who(row, otherId), bot: row.is_bot === 1,
       spelkort: SPELKORT,
       round: current ? current.round_no : null,
       poangkort: current ? current.poangkort : null,
@@ -321,9 +352,10 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
       createdAt: row.created_at,
     };
     if (row.status === "finished") {
+      const won = row.is_bot ? BOT_WIN_PAYOUT - row.insats : row.insats;
       out.result = row.result === "draw"
         ? { outcome: "draw", diamonds: 0 }
-        : row.result === me ? { outcome: "won", diamonds: row.insats } : { outcome: "lost", diamonds: -row.insats };
+        : row.result === me ? { outcome: "won", diamonds: won } : { outcome: "lost", diamonds: -row.insats };
     }
     return out;
   }
@@ -340,7 +372,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
       const v = view(userId, id);
       const item = {
         id, insats: row.insats, createdAt: row.created_at,
-        challenger: user(row.challenger_user_id), opponent: user(row.opponent_user_id),
+        challenger: user(row.challenger_user_id), opponent: who(row, row.opponent_user_id), bot: row.is_bot === 1,
       };
       if (row.status === "active") {
         out.inProgress.push({ ...item, round: v.round, score: v.score, youPlayed: v.youPlayed, yourMove: !v.youPlayed });
@@ -360,10 +392,10 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     const row = getDuell.get(id);
     if (!row) return "Duell";
     const otherId = row.challenger_user_id === userId ? row.opponent_user_id : row.challenger_user_id;
-    const other = otherId ? user(otherId).username : null;
+    const other = row.is_bot ? BOT_NAME : otherId ? user(otherId).username : null;
     if (row.status === "pending") return other ? `Utmaning till ${other}` : "Öppen utmaning";
     return other ? `Duell mot ${other}` : "Duell";
   }
 
-  return { challenge, publish, take, listOpen, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, finishDuell, settleExpired };
+  return { startBotduell, challenge, publish, take, listOpen, accept, decline, cancel, play, view, overview, badge, reservationLabel, closeChallenge, finishDuell, settleExpired };
 }

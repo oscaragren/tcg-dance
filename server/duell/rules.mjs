@@ -19,6 +19,17 @@ export const MIN_INSATS = 5;
 export const MAX_DUELLS_IN_PROGRESS = 5;
 export const MAX_OPEN_CHALLENGES = 5;
 
+/** Botduell: fixed Insats, a win pays back this much, and the bot's placeholder name. */
+export const BOT_INSATS = 10;
+export const BOT_WIN_PAYOUT = 12;
+export const BOT_NAME = "Bartendern";
+
+/** The bot's Spelkort for a round: uniformly at random among those it has not used (`used` is a list of ranks). */
+export function botPick(random, used) {
+  const unused = SPELKORT.map((s) => s.rank).filter((rank) => !used.includes(rank));
+  return unused[Math.floor(random() * unused.length)];
+}
+
 export const isSpelkort = (value) => Number.isInteger(value) && value >= 1 && value <= SPELKORT.length;
 
 /** The Poängkort 1..5 in a random order (Fisher-Yates) from the injected random source. */
