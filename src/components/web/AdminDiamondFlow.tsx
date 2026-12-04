@@ -19,11 +19,13 @@ const SOURCES: { key: keyof AdminDiamondFlowDay["sources"]; label: string }[] = 
   { key: "comebackGifts", label: "Comeback" },
   { key: "julkalender", label: "Julkalender" },
   { key: "adminGrants", label: "Admin-gåvor" },
+  { key: "botduellPayouts", label: "Botduell-vinster" },
 ];
 const SINKS: { key: keyof AdminDiamondFlowDay["sinks"]; label: string }[] = [
   { key: "packs", label: "Packs" },
   { key: "chests", label: "Kistor" },
   { key: "slots", label: "Platser" },
+  { key: "botduellKept", label: "Botduell-förluster" },
 ];
 
 const HISTORY_LABEL: Record<string, string> = {

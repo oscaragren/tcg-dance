@@ -421,8 +421,8 @@ export async function endAdminEvent(id: string): Promise<void> {
 
 export type AdminDiamondFlowDay = {
   date: string;
-  sources: { daily: number; streak: number; weeklyGoals: number; achievements: number; chestPayouts: number; eventGifts: number; adminGrants: number; starterRewards: number; comebackGifts: number; julkalender: number };
-  sinks: { packs: number; chests: number; slots: number };
+  sources: { daily: number; streak: number; weeklyGoals: number; achievements: number; chestPayouts: number; eventGifts: number; adminGrants: number; starterRewards: number; comebackGifts: number; julkalender: number; botduellPayouts: number };
+  sinks: { packs: number; chests: number; slots: number; botduellKept: number };
   earned: number;
   spent: number;
   /** Diamonds moved between players in Trades: neither earned nor spent. */

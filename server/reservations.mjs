@@ -79,6 +79,26 @@ export function createReservations({ db, clock, logEvent }) {
       return moved;
     },
 
+    /**
+     * The held Diamonds are not given back: they leave the game (a lost
+     * Botduell, where the bar keeps the Insats). Logs `eventType` on the holder.
+     */
+    consume(sourceType, sourceId, eventType) {
+      let consumed = 0;
+      for (const r of forSource.all(sourceType, sourceId)) {
+        remove.run(r.id);
+        logEvent(r.user_id, eventType, { diamonds: r.amount, reason: `${sourceType}:${sourceId}` });
+        consumed += r.amount;
+      }
+      return consumed;
+    },
+
+    /** Create `amount` new Diamonds for the player (a won Botduell's extra payout), logged as `eventType`. */
+    credit(userId, amount, eventType, reason) {
+      adjust.run(amount, userId);
+      logEvent(userId, eventType, { diamonds: amount, reason });
+    },
+
     has(sourceType, sourceId) { return existsStmt.get(sourceType, sourceId) !== undefined; },
 
     /** The player's spendable balance (what is left after holds), or 0 without a player_state row. */
