@@ -5,7 +5,7 @@ import { Input } from "../../components/shared/ui/input";
 import type { AuthUser } from "../../types/auth";
 import type { DuellListItem, DuellOverview, OpenUtmaning } from "../../types/duell";
 import type { UserSearchResult } from "../../types/game";
-import { answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, publishOpenUtmaning, sendUtmaning, takeOpenUtmaning } from "../../utils/duellApi";
+import { answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, publishOpenUtmaning, sendUtmaning, startBotduell, takeOpenUtmaning } from "../../utils/duellApi";
 import { DuelliganSection } from "./DuelliganSection";
 import { fetchFavoriter, searchUsers } from "../../utils/gameApi";
 
@@ -145,6 +145,37 @@ function OpenUtmaningar({ onChanged }: { onChanged: () => void }) {
   );
 }
 
+const BOT_INSATS = 10;
+
+/** Play the bar's bot (Bartendern) for a fixed Insats; one at a time. */
+function Botduell({ inProgress, onStarted }: { inProgress: boolean; onStarted: () => void }) {
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function start() {
+    setBusy(true); setError(null);
+    try {
+      const { duellId } = await startBotduell();
+      navigate(`/duell/${duellId}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Något gick fel.");
+      onStarted();
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border bg-surface p-4">
+      <p className="text-sm text-secondary">
+        Spela mot Bartendern för {BOT_INSATS} diamanter. Vinner du får du 12 tillbaka.
+        {inProgress && " Du har redan en pågående Botduell."}
+        {error && <span role="alert" className="mt-1 block text-danger">{error}</span>}
+      </p>
+      <Button disabled={busy || inProgress} onClick={start}>Starta</Button>
+    </div>
+  );
+}
+
 function ListRow({ item, you, children }: { item: DuellListItem; you: string; children?: React.ReactNode }) {
   const other = item.challenger.id === you ? item.opponent : item.challenger;
   return (
@@ -197,6 +228,10 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
       <DuelliganSection reloadKey={overview} />
 
       <Section title="Utmana en spelare"><NewUtmaning onSent={load} /></Section>
+
+      <Section title="Botduell">
+        <Botduell inProgress={Boolean(overview?.inProgress.some((d) => d.bot))} onStarted={load} />
+      </Section>
 
       <Section title="Öppna utmaningar"><OpenUtmaningar onChanged={load} /></Section>
 

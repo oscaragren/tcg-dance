@@ -13,7 +13,7 @@ type HeaderProps = {
   pendingTradeCount?: number;
   /** Diamond balance. null while still loading. */
   diamonds?: number | null;
-  /** Reserverade diamanter: held for pending Trades. Shown next to the balance when above 0. */
+  /** Reserverade diamanter: held for pending Trades, Utmaningar and Duells. Shown next to the balance when above 0. */
   reservedDiamonds?: number;
   /** At least one Chest is ready to collect; drives the dot on the Butik tab. */
   hasReadyChest?: boolean;
@@ -103,7 +103,7 @@ function DiamondBalance({ diamonds, reserved }: { diamonds: number | null; reser
               ))}
             </ul>
           )}
-          <p className="mt-2 text-xs text-secondary">Kommer tillbaka om bytet inte blir av, annars går de till den andra spelaren.</p>
+          <p className="mt-2 text-xs text-secondary">Kommer tillbaka om bytet, utmaningen eller Duellen inte blir av. Annars går de till den andra spelaren.</p>
         </div>
       )}
     </span>

@@ -86,9 +86,9 @@ test("Botduells, cancelled Duells and unfinished Duells never count; forfeits do
   ins("bot", "finished", "challenger", null, now);
   ins("canc", "cancelled", null, b.userId, now);
   ins("pend", "active", null, b.userId, null);
-  ins("f1", "forfeited", "challenger", b.userId, now);
-  ins("f2", "forfeited", "challenger", b.userId, now);
-  ins("f3", "forfeited", "opponent", b.userId, now);
+  ins("f1", "finished", "challenger", b.userId, now);
+  ins("f2", "finished", "challenger", b.userId, now);
+  ins("f3", "finished", "opponent", b.userId, now);
   const s = await standings(a);
   assert.deepEqual(s.you, { username: "p1", rank: 1, net: 10, duells: 3, qualified: true });
 });
@@ -119,4 +119,18 @@ test("every player can see Duelligan, also with no Duells", async () => {
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.top, []);
   assert.deepEqual(res.body.you, { username: "p5", rank: null, net: 0, duells: 0, qualified: false });
+});
+
+test("a forfeit settled late by the sweep is dated at the missed deadline, so it counts in the week it was missed", async () => {
+  const [a, b] = players;
+  t.clock.set("2026-03-14T21:00:00+01:00"); // Saturday: the round is due Sunday 21:00, an hour before the week turns
+  const { body } = await api(a, "POST", "/api/duell/challenges", { opponentUserId: b.userId, insats: 10 });
+  await api(b, "POST", `/api/duell/challenges/${body.duellId}/accept`);
+  await api(a, "POST", `/api/duell/${body.duellId}/play`, { spelkort: 1 });
+  t.clock.set("2026-03-15T22:30:00+01:00"); // new week; nobody touched the game since
+  t.sweep();
+  const row = t.db.prepare("SELECT status, result, finished_at FROM duells WHERE id = ?").get(body.duellId);
+  assert.deepEqual([row.status, row.result], ["finished", "challenger"]);
+  assert.equal(row.finished_at, "2026-03-15T20:00:00.000Z");
+  assert.equal((await standings(a)).you.duells, 0); // not in the new week
 });

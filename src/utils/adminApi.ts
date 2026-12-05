@@ -530,16 +530,18 @@ export async function fetchAdminDuells(kind?: "bot" | "player"): Promise<{ duell
 export type AdminDuelligan = {
   weekStart: string;
   weekEndsAt: string;
+  /** Ended weeks (ISO week starts) whose prizes have not been paid out yet; their exclusions can still change. */
+  unpaidWeeks: string[];
   standings: { userId: string; username: string; rank: number | null; net: number; duells: number; excluded: boolean; banned: boolean }[];
   par: { a: { userId: string; username: string }; b: { userId: string; username: string }; duells: number; netToA: number }[];
 };
 
-export async function fetchAdminDuelligan(): Promise<AdminDuelligan> {
-  return adminRequest("/api/admin/duelligan", { method: "GET" });
+export async function fetchAdminDuelligan(week?: string): Promise<AdminDuelligan> {
+  return adminRequest(`/api/admin/duelligan${week ? `?week=${encodeURIComponent(week)}` : ""}`, { method: "GET" });
 }
 
-export async function setAdminDuelliganExclusion(userId: string, excluded: boolean): Promise<{ ok: true }> {
-  return adminRequest(`/api/admin/duelligan/exclusions/${userId}`, { method: excluded ? "POST" : "DELETE" });
+export async function setAdminDuelliganExclusion(userId: string, excluded: boolean, week?: string): Promise<{ ok: true }> {
+  return adminRequest(`/api/admin/duelligan/exclusions/${userId}${week ? `?week=${encodeURIComponent(week)}` : ""}`, { method: excluded ? "POST" : "DELETE" });
 }
 
 export async function cancelAdminDuell(id: string): Promise<{ ok: true }> {

@@ -22,6 +22,9 @@ export const sendUtmaning = (opponentUserId: string, insats: number) =>
 export const answerUtmaning = (id: string, verb: "accept" | "decline" | "cancel") =>
   thenRefreshBalance(post<{ duell: DuellView }>(`/api/duell/challenges/${id}/${verb}`));
 
+export const startBotduell = () =>
+  thenRefreshBalance(post<{ duellId: string }>("/api/duell/botduell"));
+
 export const playSpelkort = (id: string, spelkort: number) =>
   thenRefreshBalance(post<DuellView>(`/api/duell/${id}/play`, { spelkort }));
 

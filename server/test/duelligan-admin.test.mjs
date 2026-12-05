@@ -148,3 +148,22 @@ test("the Diamond flow shows Botduell payouts minus Diamonds kept as its own lin
   assert.equal(day.botduellNet, -8);
   assert.equal(f.totals.botduellNet, -8);
 });
+
+test("an ended week that has not been paid out yet can still be excluded from, and un-excluded", async () => {
+  const [a, b, c] = players;
+  await threeWins(a, c, 20); await threeWins(b, c, 10);
+  const week = "2026-03-08T21:00:00.000Z"; // the Duelligan week of 10 March
+  await adm("PUT", "/api/admin/maintenance", { on: true }); // the payout waits for reopening
+  t.clock.set("2026-03-15T22:30:00+01:00");
+  assert.deepEqual((await full()).unpaidWeeks, [week]);
+  const exclusion = (method) => adm(method, `/api/admin/duelligan/exclusions/${a.userId}?week=${encodeURIComponent(week)}`);
+  assert.equal((await exclusion("POST")).status, 200);
+  assert.equal((await exclusion("DELETE")).status, 200);
+  assert.equal((await exclusion("POST")).status, 200);
+  await adm("PUT", "/api/admin/maintenance", { on: false });
+  t.sweep();
+  const waiting = async (p) => JSON.stringify((await api(p, "GET", "/api/game/waiting")).body).includes("duelligan_prize");
+  assert.equal(await waiting(a), false);
+  assert.equal(await waiting(b), true);
+  assert.equal((await exclusion("POST")).status, 409); // paid out now
+});

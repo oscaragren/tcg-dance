@@ -12,6 +12,8 @@ export type DuellListItem = {
   createdAt: string;
   challenger: DuellPlayer;
   opponent: DuellPlayer;
+  /** A Botduell: the opponent is the bar's bot ("Bartendern"). */
+  bot: boolean;
 };
 
 export type DuellRecord = { won: number; drawn: number; lost: number };

@@ -5,13 +5,12 @@
 // lives in routes.mjs, the rules in rules.mjs. Every verb runs in one
 // transaction, so state, held Diamonds and payouts can never disagree.
 //
-// Extension points for later tickets:
-//  - Öppen utmaning: a `duells` row with a NULL opponent and status "pending";
-//    `startDuell` is the single place a pending row becomes an active Duell.
-//  - Deadlines / expiry: call `finishDuell(id, winner)` or `closeChallenge(id,
-//    "expired")`; both already settle the held Diamonds.
-//  - Botduell: its own source of moves and payout, reusing rules.mjs.
-//  - History / records: finished rows keep `result`, `finished_at` and rounds.
+// Where things live: an Öppen utmaning is a `duells` row with a NULL opponent
+// and status "pending"; `startDuell` is the single place a pending row becomes
+// an active Duell. `finishDuell` and `closeChallenge` settle the held Diamonds
+// (deadlines, play and admin actions all go through them). A Botduell is a row
+// with `is_bot` and no second player. Finished rows keep `result`,
+// `finished_at` and their rounds for history and records.
 
 import crypto from "node:crypto";
 import { InsufficientDiamonds, DUELL_SOURCE } from "../reservations.mjs";
@@ -312,11 +311,12 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
    * Ends an active Duell and pays out: `winner` is "challenger", "opponent" or
    * "draw" (both Insatser back). The loser's Insats moves to the winner (logged
    * as moving between players), the winner's own Insats is released.
+   * `atMs` is when it ended: a forfeit settled late is dated at its deadline.
    */
-  function finishDuell(id, winner) {
+  function finishDuell(id, winner, atMs = clock.now()) {
     const row = load(id);
     db.prepare("UPDATE duells SET status = 'finished', finished_at = ?, result = ? WHERE id = ? AND status = 'active'")
-      .run(nowIso(), winner, id);
+      .run(new Date(atMs).toISOString(), winner, id);
     if (winner === "draw") { reservations.release(DUELL_SOURCE, id); return; }
     if (row.is_bot) {
       // Not zero-sum: the bar pays 2 on top of a won Insats, or keeps a lost one.
@@ -351,6 +351,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     const stale = staleChallenges.all(new Date(now - CHALLENGE_MS).toISOString());
     const late = activeRounds.all().map((r) => ({
       id: r.id,
+      deadline: roundDeadline(Date.parse(r.started_at)),
       result: deadlineResult(
         { challengerPlayed: r.challenger_spelkort !== null, opponentPlayed: r.opponent_spelkort !== null },
         Date.parse(r.started_at), now,
@@ -359,7 +360,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     if (stale.length === 0 && late.length === 0) return;
     inTransaction(() => {
       for (const { id } of stale) closeChallenge(id, "expired");
-      for (const { id, result } of late) finishDuell(id, result);
+      for (const { id, result, deadline } of late) finishDuell(id, result, deadline);
     });
   }
 
@@ -463,8 +464,18 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     return out;
   }
 
+  const incomingCount = db.prepare(
+    "SELECT COUNT(*) AS n FROM duells WHERE status = 'pending' AND is_bot = 0 AND opponent_user_id = ?",
+  );
+  const yourMoveCount = db.prepare(
+    `SELECT COUNT(*) AS n FROM duells d
+     JOIN duell_rounds r ON r.duell_id = d.id AND r.round_no = (SELECT MAX(round_no) FROM duell_rounds WHERE duell_id = d.id)
+     WHERE d.status = 'active' AND (
+       (d.challenger_user_id = ? AND r.challenger_spelkort IS NULL) OR (d.opponent_user_id = ? AND r.opponent_spelkort IS NULL))`,
+  );
+
   /** Duells waiting on the player's move plus incoming Utmaningar. */
-  const badge = (userId) => overview(userId).badge;
+  const badge = (userId) => incomingCount.get(userId).n + yourMoveCount.get(userId, userId).n;
 
   /** Label for what a reservation held for Duell `id` is for, as `userId` sees it. */
   function reservationLabel(userId, id) {
