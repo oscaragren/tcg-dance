@@ -7,7 +7,8 @@ export const QUALIFYING_DUELLS = 3;
 export const TOP_SIZE = 10;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const COUNTED_STATUSES = ["finished", "forfeited"];
+// A forfeit is stored as a finished Duell, so "finished" is the only counted status.
+const COUNTED_STATUSES = ["finished"];
 
 const stockholm = new Intl.DateTimeFormat("en-US", {
   timeZone: "Europe/Stockholm", hourCycle: "h23",
@@ -119,10 +120,12 @@ export function createDuelligan({ db, clock, grants, newId = () => crypto.random
   }
 
   /** Admin: every player with a Duell this week, ranked or not, and the Par table of pairs playing each other 3+ times. */
-  function adminOverview() {
+  function adminOverview(weekStart) {
     const now = clock.now();
-    const week = weekBounds(now);
-    const { rows, all } = rankWeek(week, now);
+    const unpaid = unpaidWeeks();
+    // An unpaid ended week is ranked as it stands at its end, like the payout will.
+    const week = weekStart !== undefined && unpaid.includes(weekStart) ? weekBounds(Date.parse(weekStart)) : weekBounds(now);
+    const { rows, all } = rankWeek(week, Math.min(now, week.end));
     const rank = new Map(rows.map((r) => [r.userId, r.rank]));
     const standings = [...all.values()]
       .filter((r) => r.duells > 0 || r.excluded)
@@ -143,16 +146,33 @@ export function createDuelligan({ db, clock, grants, newId = () => crypto.random
         duells: p.duells, netToA: p.netToLo,
       }))
       .sort((x, y) => y.duells - x.duells || Math.abs(y.netToA) - Math.abs(x.netToA));
-    return { weekStart: new Date(week.start).toISOString(), weekEndsAt: new Date(week.end).toISOString(), standings, par };
+    return { weekStart: new Date(week.start).toISOString(), weekEndsAt: new Date(week.end).toISOString(), unpaidWeeks: unpaid, standings, par };
   }
 
-  /** Leaves a player out of this week's prizes (or lets them back in). Nothing else changes: no Diamonds move. */
-  function setExcluded(userId, excluded) {
+  /**
+   * Leaves a player out of a week's prizes (or lets them back in). Nothing else changes: no Diamonds move.
+   * `weekStart` (an ISO week start) picks an ended week that is still unpaid; the default is the current week.
+   */
+  function setExcluded(userId, excluded, weekStart) {
     if (!db.prepare("SELECT 1 FROM users WHERE id = ?").get(userId)) throw new AdminError(404, "Användaren hittades inte.");
-    const weekStart = new Date(weekBounds(clock.now()).start).toISOString();
-    if (settledWeek.get(weekStart)) throw new AdminError(409, "Veckan är redan utbetald.");
-    if (excluded) db.prepare("INSERT OR IGNORE INTO duelligan_exclusions (week_start, user_id) VALUES (?, ?)").run(weekStart, userId);
-    else db.prepare("DELETE FROM duelligan_exclusions WHERE week_start = ? AND user_id = ?").run(weekStart, userId);
+    const week = weekStart === undefined ? new Date(weekBounds(clock.now()).start).toISOString() : weekStart;
+    if (!unpaidWeeks().includes(week) && week !== new Date(weekBounds(clock.now()).start).toISOString()) {
+      throw new AdminError(409, settledWeek.get(week) ? "Veckan är redan utbetald." : "Veckan går inte att ändra.");
+    }
+    if (settledWeek.get(week)) throw new AdminError(409, "Veckan är redan utbetald.");
+    if (excluded) db.prepare("INSERT OR IGNORE INTO duelligan_exclusions (week_start, user_id) VALUES (?, ?)").run(week, userId);
+    else db.prepare("DELETE FROM duelligan_exclusions WHERE week_start = ? AND user_id = ?").run(week, userId);
+  }
+
+  /** Week starts (ISO, oldest first) of ended weeks the payout has not settled yet, as `settle` would catch up on. */
+  function unpaidWeeks() {
+    const out = [];
+    let week = weekBounds(weekBounds(clock.now()).start - 1);
+    for (let i = 0; i < MAX_CATCH_UP_WEEKS && !settledWeek.get(new Date(week.start).toISOString()); i++) {
+      out.unshift(new Date(week.start).toISOString());
+      week = weekBounds(week.start - 1);
+    }
+    return out;
   }
 
   const settledWeek = db.prepare("SELECT * FROM duelligan_weeks WHERE week_start = ?");

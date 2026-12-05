@@ -1,6 +1,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { fakeClock, startTestApp } from "./harness.mjs";
+import { setMaintenance } from "../maintenance.mjs";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -99,4 +100,15 @@ test("an auto-reopen window extends deadlines too", async () => {
   t.clock.advance(1000);
   t.sweep();
   assert.equal(status(body.duellId), "expired");
+});
+
+test("an auto-reopen noticed late extends deadlines by the real window, not by the time until it was noticed", async () => {
+  const { body: u } = await challenge(alice, bob);
+  const created = t.db.prepare("SELECT created_at FROM duells WHERE id = ?").get(u.duellId).created_at;
+  const reopensAt = new Date(t.clock.now() + DAY).toISOString();
+  setMaintenance(t.db, { on: true, autoReopen: true, reopensAt, nowMs: t.clock.now() }); // as the migration script does
+  t.clock.advance(3 * DAY); // nobody noticed the reopening for two more days
+  t.sweep();
+  const after = t.db.prepare("SELECT created_at FROM duells WHERE id = ?").get(u.duellId).created_at;
+  assert.equal(Date.parse(after) - Date.parse(created), DAY);
 });

@@ -35,7 +35,7 @@ export function liftMaintenanceIfDue(db, nowMs) {
   if (!v.autoReopen) return false;
   const at = Date.parse(v.reopensAt);
   if (Number.isNaN(at) || nowMs < at) return false;
-  endMaintenance(db, nowMs);
+  endMaintenance(db, nowMs, at); // the window really ended at reopensAt, even if only noticed now
   return true;
 }
 
@@ -45,13 +45,13 @@ export function liftMaintenanceIfDue(db, nowMs) {
  * derived from timestamps: a Duell's current round start, a pending
  * challenge's creation and a pending Trade's creation.
  */
-function endMaintenance(db, nowMs) {
+function endMaintenance(db, nowMs, endedAtMs = nowMs) {
   const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(KEY);
   db.transaction(() => {
     db.prepare("DELETE FROM settings WHERE key = ?").run(KEY);
     const since = row ? Date.parse(JSON.parse(row.value).since) : NaN;
-    if (Number.isNaN(since) || nowMs <= since) return;
-    const shift = (iso) => new Date(Date.parse(iso) + (nowMs - since)).toISOString();
+    if (Number.isNaN(since) || endedAtMs <= since) return;
+    const shift = (iso) => new Date(Date.parse(iso) + (endedAtMs - since)).toISOString();
     for (const r of db.prepare("SELECT id, created_at FROM duells WHERE status = 'pending'").all()) {
       db.prepare("UPDATE duells SET created_at = ? WHERE id = ?").run(shift(r.created_at), r.id);
     }

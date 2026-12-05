@@ -4008,9 +4008,11 @@ app.get("/api/admin/duells", requireAdmin, (request, response) => {
   response.json(duells.adminList(kind));
 });
 // Duelligan for admins: the full standings, the Par table, and leaving a player out of this week's prizes.
-app.get("/api/admin/duelligan", requireAdmin, (_request, response) => { response.json(duelligan.adminOverview()); });
+app.get("/api/admin/duelligan", requireAdmin, (request, response) => {
+  response.json(duelligan.adminOverview(typeof request.query.week === "string" ? request.query.week : undefined));
+});
 const duelliganExclusion = (excluded) => (request, response) => {
-  try { duelligan.setExcluded(request.params.id, excluded); response.json({ ok: true }); }
+  try { duelligan.setExcluded(request.params.id, excluded, typeof request.query.week === "string" ? request.query.week : undefined); response.json({ ok: true }); }
   catch (err) {
     if (err instanceof AdminError) { response.status(err.status).json({ message: err.message }); return; }
     throw err;

@@ -25,10 +25,12 @@ export function AdminDuells() {
 
   const [kind, setKind] = useState<"" | "bot" | "player">("");
   const [league, setLeague] = useState<AdminDuelligan | null>(null);
+  /** An ended, unpaid week being edited; undefined is the current week. */
+  const [week, setWeek] = useState<string | undefined>(undefined);
 
-  const load = () => Promise.all([fetchAdminDuells(kind || undefined), fetchAdminDuelligan()])
+  const load = () => Promise.all([fetchAdminDuells(kind || undefined), fetchAdminDuelligan(week)])
     .then(([d, l]) => { setData(d); setLeague(l); }).catch((e) => setError(e instanceof Error ? e.message : "Kunde inte ladda."));
-  useEffect(() => { void load(); }, [kind]);
+  useEffect(() => { void load(); }, [kind, week]);
 
   const run = (action: () => Promise<unknown>, question: string) => {
     if (!window.confirm(question)) return;
@@ -43,6 +45,14 @@ export function AdminDuells() {
       {league && (
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Duelligan, veckan slutar {when(league.weekEndsAt)}</h3>
+          {(league.unpaidWeeks.length > 0 || week) && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Vecka">
+              <Button size="sm" variant={week ? "outline" : "default"} onClick={() => setWeek(undefined)}>Den här veckan</Button>
+              {league.unpaidWeeks.map((w) => (
+                <Button key={w} size="sm" variant={week === w ? "default" : "outline"} onClick={() => setWeek(w)}>Ej utbetald vecka från {when(w)}</Button>
+              ))}
+            </div>
+          )}
           <div className="rounded-xl border bg-surface overflow-x-auto max-h-[420px] overflow-y-auto">
             <table className="w-full text-sm">
               <thead className="bg-raised text-secondary sticky top-0">
@@ -56,7 +66,7 @@ export function AdminDuells() {
                     <td className="text-right px-4 py-2">{r.duells}</td>
                     <td className="text-right px-4 py-2">{r.net}</td>
                     <td className="px-4 py-2 text-right">
-                      <Button variant="outline" onClick={() => run(() => setAdminDuelliganExclusion(r.userId, !r.excluded), r.excluded ? `Släpp in ${r.username} i veckans priser igen?` : `Utesluta ${r.username} från veckans priser?`)}>
+                      <Button variant="outline" onClick={() => run(() => setAdminDuelliganExclusion(r.userId, !r.excluded, week), r.excluded ? `Släpp in ${r.username} i veckans priser igen?` : `Utesluta ${r.username} från veckans priser?`)}>
                         {r.excluded ? "Ta bort uteslutning" : "Uteslut"}
                       </Button>
                     </td>

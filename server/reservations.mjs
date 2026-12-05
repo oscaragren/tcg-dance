@@ -1,8 +1,8 @@
 // Reserverade diamanter (GLOSSARY, ADR 0002): Diamonds held for something
 // unfinished. Holding works by DEDUCTING from the player's balance, so every
 // existing spend check keeps working unchanged; the reservation row records what
-// the held Diamonds are for. A reservation is tied to a source (Trade, and later
-// Öppen utmaning, Utmaning or Duell) and is released (back to the holder) or
+// the held Diamonds are for. A reservation is tied to a source (a Trade, or a
+// Duell: its Utmaning, Öppen utmaning or Duell in progress) and is released (back to the holder) or
 // transferred (to another player) when that source ends.
 //
 // None of these functions opens a transaction: callers wrap them in the same
