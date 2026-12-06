@@ -494,3 +494,12 @@ test("taking is refused when the creator or taker is at the 5 Duells in progress
   const { body } = await publish(carol, 5);
   assert.equal((await take(alice, body.duellId)).status, 409);
 });
+
+test("an expired Öppen utmaning frees the creator's place in the cap of 5", async () => {
+  for (let i = 0; i < 5; i++) assert.equal((await publish(alice, 5)).status, 201);
+  assert.equal((await publish(alice, 5)).status, 409);
+  t.clock.advance(48 * HOUR);
+  t.sweep();
+  assert.deepEqual(await openList(alice), []);
+  assert.equal((await publish(alice, 5)).status, 201);
+});

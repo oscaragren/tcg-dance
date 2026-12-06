@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CardThumb } from "../../components/web/CardThumb";
-import { cards } from "../../data/cards";
 import type { AuthUser } from "../../types/auth";
 import type { DuellView } from "../../types/duell";
 import { fetchDuell, playSpelkort } from "../../utils/duellApi";
+import { cardById, errorMessage } from "../../utils/duellHelpers";
 
 const POLL_MS = 15_000;
-const cardById = new Map(cards.map((c) => [c.id, c]));
 
 /**
  * A Spelkort template: a vertical strength gauge down the left edge, the Card as a skin and a number plate under it.
@@ -66,7 +65,7 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
   }, []);
 
   const load = useCallback(() => {
-    fetchDuell(id).then(setView).catch((e) => setError(e instanceof Error ? e.message : "Kunde inte ladda Duellen."));
+    fetchDuell(id).then(setView).catch((e) => setError(errorMessage(e, "Kunde inte ladda Duellen.")));
   }, [id]);
 
   useEffect(() => {
@@ -79,7 +78,7 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
   async function play(rank: number) {
     setError(null);
     try { setView(await playSpelkort(id, rank)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Kunde inte spela Spelkortet."); load(); }
+    catch (e) { setError(errorMessage(e, "Kunde inte spela Spelkortet.")); load(); }
   }
 
   if (!currentUser) return null;

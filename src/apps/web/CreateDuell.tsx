@@ -3,6 +3,7 @@ import { Button } from "../../components/shared/ui/button";
 import { Input } from "../../components/shared/ui/input";
 import type { UserSearchResult } from "../../types/game";
 import { publishOpenUtmaning, sendUtmaning } from "../../utils/duellApi";
+import { errorMessage } from "../../utils/duellHelpers";
 import { fetchFavoriter, searchUsers } from "../../utils/gameApi";
 
 export const MIN_INSATS = 5;
@@ -64,7 +65,7 @@ export function CreateDuell({ onDone }: { onDone: () => void }) {
       else if (target) await sendUtmaning(target.id, amount);
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Kunde inte skapa utmaningen.");
+      setError(errorMessage(e, "Kunde inte skapa utmaningen."));
     } finally { setBusy(false); }
   }
 
@@ -118,7 +119,7 @@ export function CreateDuell({ onDone }: { onDone: () => void }) {
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => { setStep(1); setError(null); }} disabled={busy}>Tillbaka</Button>
             <Button className="flex-1" onClick={finish} disabled={busy || !canFinish}>
-              {audience === "open" ? "Publicera utmaning" : "Skicka utmaning"}
+              {audience === "open" ? "Skapa Öppen utmaning" : "Skapa Utmaning till en spelare"}
             </Button>
           </div>
         </>
