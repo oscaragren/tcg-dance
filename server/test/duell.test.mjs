@@ -149,7 +149,8 @@ test("the Duell round starts with only the first Poängkort visible", async () =
   assert.equal(v.round, 1);
   assert.equal(v.poangkort, 1);
   assert.equal(JSON.stringify(v).includes("poangOrder"), false);
-  assert.deepEqual(v.spelkort.map((s) => s.label), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(v.spelkort, [1, 2, 3, 4, 5].map((rank) => ({ rank })));
+  assert.equal(JSON.stringify(v).includes('"label"'), false);
   assert.deepEqual(v.score, { you: 0, opponent: 0 });
 });
 

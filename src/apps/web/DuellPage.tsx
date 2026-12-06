@@ -148,7 +148,7 @@ function OpenUtmaningar({ onChanged }: { onChanged: () => void }) {
 
 const BOT_INSATS = 10;
 
-/** Play the bar's bot (Bartendern) for a fixed Insats; one at a time. */
+/** Play the bar's bot (Peppe) for a fixed Insats; one at a time. */
 function Botduell({ inProgress, onStarted }: { inProgress: boolean; onStarted: () => void }) {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -168,7 +168,7 @@ function Botduell({ inProgress, onStarted }: { inProgress: boolean; onStarted: (
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border bg-surface p-4">
       <p className="text-sm text-secondary">
-        Spela mot Bartendern för {BOT_INSATS} diamanter. Vinner du får du 12 tillbaka.
+        Spela mot Peppe för {BOT_INSATS} diamanter. Vinner du får du 12 tillbaka.
         {inProgress && " Du har redan en pågående Botduell."}
         {error && <span role="alert" className="mt-1 block text-danger">{error}</span>}
       </p>

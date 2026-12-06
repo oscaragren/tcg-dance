@@ -6,8 +6,6 @@ import { fetchDuell, playSpelkort } from "../../utils/duellApi";
 
 const POLL_MS = 15_000;
 
-/** Spelkort label for a rank, from the server's one shared definition. */
-const labelOf = (view: DuellView, rank: number) => view.spelkort.find((s) => s.rank === rank)?.label ?? "?";
 
 /** "23 t 12 min" until `iso`; re-rendered every 30 s by the caller's tick. */
 function timeLeft(iso: string, now: number) {
@@ -28,10 +26,10 @@ function Hand({ title, hand, onPlay, disabled }: { title: string; hand: HandCard
               type="button"
               disabled={!onPlay || disabled || c.used}
               onClick={() => onPlay?.(c.rank)}
-              aria-label={`${title} ${c.label}${c.used ? " (spelat)" : ""}`}
+              aria-label={`${title} ${c.rank}${c.used ? " (spelat)" : ""}`}
               className={`flex h-16 w-12 items-center justify-center rounded-lg border bg-surface text-xl font-bold ${c.used ? "text-secondary line-through opacity-50" : ""} ${onPlay && !disabled && !c.used ? "hover:border-accent" : ""}`}
             >
-              {c.label}
+              {c.rank}
             </button>
           </li>
         ))}
@@ -120,7 +118,7 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
             {view.rounds.map((r) => (
               <li key={r.round} className="flex justify-between px-4 py-2">
                 <span>Runda {r.round} · {r.poangkort} p</span>
-                <span>{labelOf(view, r.you)} mot {labelOf(view, r.opponent)} · {r.winner === "you" ? "Du" : r.winner === "opponent" ? view.opponent.username : "Ingen"}</span>
+                <span>{r.you} mot {r.opponent} · {r.winner === "you" ? "Du" : r.winner === "opponent" ? view.opponent.username : "Ingen"}</span>
               </li>
             ))}
           </ol>

@@ -3,14 +3,8 @@
 // so the service and the tests share one definition, and later variants
 // (Botduell, deadlines) reuse it unchanged.
 
-/** The five Spelkort, weakest to strongest. `label` is the only thing players see, so renaming one is a one-line change. */
-export const SPELKORT = [
-  { rank: 1, label: "a" },
-  { rank: 2, label: "b" },
-  { rank: 3, label: "c" },
-  { rank: 4, label: "d" },
-  { rank: 5, label: "e" },
-];
+/** The five Spelkort, weakest (1) to strongest (5). Players see the number only. */
+export const SPELKORT = [1, 2, 3, 4, 5].map((rank) => ({ rank }));
 
 /** Poängkort are worth 1..ROUNDS points and each is used once, so a Duell has this many rounds. */
 export const ROUNDS = SPELKORT.length;
@@ -22,7 +16,7 @@ export const MAX_OPEN_CHALLENGES = 5;
 /** Botduell: fixed Insats, a win pays back this much, and the bot's placeholder name. */
 export const BOT_INSATS = 10;
 export const BOT_WIN_PAYOUT = 12;
-export const BOT_NAME = "Bartendern";
+export const BOT_NAME = "Peppe";
 
 /** The bot's Spelkort for a round: uniformly at random among those it has not used (`used` is a list of ranks). */
 export function botPick(random, used) {

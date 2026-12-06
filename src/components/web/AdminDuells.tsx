@@ -89,25 +89,33 @@ export function AdminDuells() {
           )}
         </section>
       )}
-      <section className="space-y-2">
-        <h3 className="text-sm font-semibold">Utmaningar ({data.challenges.length})</h3>
-        {data.challenges.length === 0 ? (
-          <p className="text-sm text-secondary rounded-xl border bg-surface p-4">Inga öppna utmaningar.</p>
-        ) : (
-          <ul className="text-sm divide-y rounded-xl border bg-surface">
-            {data.challenges.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2">
-                <span>
-                  {c.kind === "open" ? "Öppen utmaning" : `Utmaning till ${c.target?.username}`} från {c.creator.username} · {c.insats} 💎 · {when(c.createdAt)}
-                </span>
-                <Button variant="outline" onClick={() => run(() => cancelAdminChallenge(c.id), "Avbryta utmaningen och ge tillbaka Insatsen?")}>
-                  Avbryt och återbetala
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {([
+        ["open", "Öppna utmaningar", "Inga öppna utmaningar."],
+        ["direct", "Utmaningar till en spelare", "Inga utmaningar till en spelare."],
+      ] as const).map(([k, title, empty]) => {
+        const list = data.challenges.filter((c) => (k === "open" ? c.kind === "open" : c.kind !== "open"));
+        return (
+          <section key={k} className="space-y-2">
+            <h3 className="text-sm font-semibold">{title} ({list.length})</h3>
+            {list.length === 0 ? (
+              <p className="text-sm text-secondary rounded-xl border bg-surface p-4">{empty}</p>
+            ) : (
+              <ul className="text-sm divide-y rounded-xl border bg-surface">
+                {list.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2">
+                    <span>
+                      {c.kind === "open" ? "Öppen utmaning" : `Utmaning till ${c.target?.username}`} från {c.creator.username} · {c.insats} 💎 · {when(c.createdAt)}
+                    </span>
+                    <Button variant="outline" onClick={() => run(() => cancelAdminChallenge(c.id), "Avbryta utmaningen och ge tillbaka Insatsen?")}>
+                      Avbryt och återbetala
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Duells ({data.duells.length})</h3>
         <select className="rounded-lg border bg-surface px-2 py-1 text-sm" value={kind} onChange={(e) => setKind(e.target.value as "" | "bot" | "player")}>
