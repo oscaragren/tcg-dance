@@ -72,7 +72,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
   const isParticipant = (row, userId) => row.challenger_user_id === userId || row.opponent_user_id === userId;
   const sideOf = (row, userId) => (row.challenger_user_id === userId ? "challenger" : "opponent");
 
-  const countOpen = db.prepare("SELECT COUNT(*) AS n FROM duells WHERE status = 'pending' AND is_bot = 0 AND challenger_user_id = ?");
+  const countOpen = db.prepare("SELECT COUNT(*) AS n FROM duells WHERE status = 'pending' AND is_bot = 0 AND opponent_user_id IS NULL AND challenger_user_id = ?");
   function requireOpenRoom(userId) {
     if (countOpen.get(userId).n >= MAX_OPEN_CHALLENGES) {
       throw new DuellError(409, `Du har redan ${MAX_OPEN_CHALLENGES} öppna utmaningar. Avbryt eller vänta på en först.`);
@@ -109,7 +109,6 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     const id = crypto.randomUUID();
     inTransaction(() => {
       requireActiveRoom(userId, "Du");
-      requireOpenRoom(userId);
       insertPending(id, userId, opponentUserId, insats);
     });
     return { duellId: id };
