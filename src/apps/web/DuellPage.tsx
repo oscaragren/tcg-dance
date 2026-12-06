@@ -7,7 +7,6 @@ import { cards } from "../../data/cards";
 import type { AuthUser } from "../../types/auth";
 import type { DuellInProgress, DuellListItem, DuellOverview, OpenUtmaning } from "../../types/duell";
 import { fetchLineup, answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, startBotduell, takeOpenUtmaning, type Lineup } from "../../utils/duellApi";
-import { DuelliganSection } from "./DuelliganSection";
 import { LineupEditor } from "./LineupEditor";
 import { CreateDuell, Panel } from "./CreateDuell";
 
@@ -239,7 +238,10 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
         </section>
       </div>
 
-      <DuelliganSection reloadKey={overview} />
+      <Link to="/topplista?tab=duelligan" className="flex min-h-12 items-center justify-between rounded-xl border bg-surface px-4 py-3">
+        <span className="font-semibold">Duelligan</span>
+        <span className="text-sm text-secondary">Veckans ranking i Topplista →</span>
+      </Link>
 
       <section className="flex flex-col gap-2">
         <h2 className="text-xs font-bold tracking-widest text-secondary">HISTORIK (30 DAGAR)</h2>
