@@ -34,12 +34,12 @@ const botStarted = async (p = alice) => {
 /** Plays the five rounds; the bot plays a,b,c,d,e so the player wins a round when their Spelkort is higher. */
 const playAll = async (id, spelkort) => { for (const s of spelkort) assert.equal((await play(alice, id, s)).status, 200); };
 
-test("starting a Botduell holds exactly 10 Diamonds and shows the bot as Bartendern", async () => {
+test("starting a Botduell holds exactly 10 Diamonds and shows the bot as Peppe", async () => {
   const id = await botStarted();
   assert.deepEqual(await balance(alice), [490, 10]);
   const v = await view(alice, id);
   assert.equal(v.status, "active");
-  assert.equal(v.opponent.username, "Bartendern");
+  assert.equal(v.opponent.username, "Peppe");
   assert.equal(v.round, 1);
   assert.equal(v.insats, 10);
 });
@@ -152,7 +152,7 @@ test("Botduells are marked as bot Duells and are not mistaken for an open challe
   assert.equal(t.db.prepare("SELECT is_bot FROM duells WHERE id = ?").get(id).is_bot, 1);
   const item = (await overview(alice)).inProgress[0];
   assert.equal(item.bot, true);
-  assert.equal(item.opponent.username, "Bartendern");
+  assert.equal(item.opponent.username, "Peppe");
   assert.equal((await overview(bob)).inProgress.length, 0);
 });
 

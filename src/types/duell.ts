@@ -2,8 +2,8 @@
 
 export type DuellPlayer = { id: string; username: string };
 
-/** One Spelkort as the server defines it; `label` is all that is ever displayed. */
-export type SpelkortDef = { rank: number; label: string };
+/** One Spelkort as the server defines it; the rank (1 weakest to 5 strongest) is what is displayed. */
+export type SpelkortDef = { rank: number };
 export type HandCard = SpelkortDef & { used: boolean };
 
 export type DuellListItem = {
@@ -12,7 +12,7 @@ export type DuellListItem = {
   createdAt: string;
   challenger: DuellPlayer;
   opponent: DuellPlayer;
-  /** A Botduell: the opponent is the bar's bot ("Bartendern"). */
+  /** A Botduell: the opponent is the bar's bot ("Peppe"). */
   bot: boolean;
 };
 
