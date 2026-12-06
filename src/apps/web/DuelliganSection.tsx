@@ -26,7 +26,6 @@ export function DuelliganSection({ reloadKey }: { reloadKey?: unknown }) {
   const inTop = top.some((r) => r.username === you.username);
   return (
     <section className="mx-4 flex flex-col gap-2">
-      <h2 className="font-display text-lg font-bold">Duelligan</h2>
       <p className="text-sm text-secondary">
         Veckan slutar om {countdown(Date.parse(data.weekEndsAt) - now)}. Minst {MIN_DUELLS} Duell mot andra spelare för att rankas.
       </p>
