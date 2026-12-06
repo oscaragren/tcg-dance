@@ -2,9 +2,11 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { fakeClock, seededRandom, startTestApp } from "./harness.mjs";
 
-// The first four values shuffle the Poängkort into 1,2,3,4,5; each later value
-// is the bot's pick among its unused Spelkort (0 = its weakest unused one).
-const SHUFFLE_IN_ORDER = [0.99, 0.99, 0.99, 0.99];
+// The first four values draw Peppe's Cards (the default test catalog has four), the next four shuffle
+// the Poängkort into 1,2,3,4,5; each later value is the bot's pick among its unused Spelkort
+// (0 = its weakest unused one).
+const PEPPE_DRAWS = [0, 0, 0, 0];
+const SHUFFLE_IN_ORDER = [...PEPPE_DRAWS, 0.99, 0.99, 0.99, 0.99];
 const BOT_WEAKEST_FIRST = [...SHUFFLE_IN_ORDER, 0, 0, 0, 0, 0]; // bot plays a, b, c, d, e
 const HOUR = 3_600_000;
 
@@ -78,7 +80,7 @@ test("the bot's Spelkort is revealed together with the player's, never before", 
   assert.deepEqual(v0.opponentHand.filter((s) => s.used), []);
   await play(alice, id, 3);
   const v1 = await view(alice, id);
-  assert.deepEqual(v1.rounds, [{ round: 1, poangkort: 1, you: 3, opponent: 1, winner: "you" }]);
+  assert.deepEqual(v1.rounds.map(({ round, poangkort, you, opponent, winner }) => ({ round, poangkort, you, opponent, winner })), [{ round: 1, poangkort: 1, you: 3, opponent: 1, winner: "you" }]);
   assert.equal(v1.round, 2);
   assert.equal(v1.youPlayed, false);
   assert.deepEqual(v1.opponentHand.filter((s) => s.used).map((s) => s.rank), [1]);

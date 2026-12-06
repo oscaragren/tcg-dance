@@ -817,7 +817,7 @@ function reservationLabel(userId, r) {
 
 // ── Duell ─────────────────────────────────────────────────────────────────────
 // Rules, state and payouts live in server/duell/; this only wires it in.
-const duells = createDuells({ db, clock, random, reservations, ensurePlayerState });
+const duells = createDuells({ db, clock, random, reservations, ensurePlayerState, lineup, catalogCards: allCards });
 const duelligan = createDuelligan({
   db, clock,
   grants: {

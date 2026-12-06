@@ -1,10 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { CardPlaceholder } from "../../components/web/CardPlaceholder";
+import { cards } from "../../data/cards";
 import type { AuthUser } from "../../types/auth";
 import type { DuellView, HandCard } from "../../types/duell";
 import { fetchDuell, playSpelkort } from "../../utils/duellApi";
 
 const POLL_MS = 15_000;
+const cardById = new Map(cards.map((c) => [c.id, c]));
+
+/** The Card inside a Spelkort; an empty slot or a hidden one is just the number. */
+function SpelkortFace({ rank, card }: { rank: number; card: { id: string } | null }) {
+  const full = card ? cardById.get(card.id) : undefined;
+  return (
+    <span className="flex flex-col items-center">
+      {full && <CardPlaceholder rarity={full.rarity} size="small" name={full.name} designKey={full.designKey} showCaption={false} disableLightbox />}
+      <span className="text-xl font-bold">{rank}</span>
+    </span>
+  );
+}
 
 
 /** "23 t 12 min" until `iso`; re-rendered every 30 s by the caller's tick. */
@@ -27,9 +41,9 @@ function Hand({ title, hand, onPlay, disabled }: { title: string; hand: HandCard
               disabled={!onPlay || disabled || c.used}
               onClick={() => onPlay?.(c.rank)}
               aria-label={`${title} ${c.rank}${c.used ? " (spelat)" : ""}`}
-              className={`flex h-16 w-12 items-center justify-center rounded-lg border bg-surface text-xl font-bold ${c.used ? "text-secondary line-through opacity-50" : ""} ${onPlay && !disabled && !c.used ? "hover:border-accent" : ""}`}
+              className={`flex min-h-16 w-14 items-center justify-center rounded-lg border bg-surface text-xl font-bold ${c.used ? "text-secondary line-through opacity-50" : ""} ${onPlay && !disabled && !c.used ? "hover:border-accent" : ""}`}
             >
-              {c.rank}
+              <SpelkortFace rank={c.rank} card={c.card} />
             </button>
           </li>
         ))}
@@ -118,7 +132,7 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
             {view.rounds.map((r) => (
               <li key={r.round} className="flex justify-between px-4 py-2">
                 <span>Runda {r.round} · {r.poangkort} p</span>
-                <span>{r.you} mot {r.opponent} · {r.winner === "you" ? "Du" : r.winner === "opponent" ? view.opponent.username : "Ingen"}</span>
+                <span className="flex items-center gap-2"><SpelkortFace rank={r.you} card={r.youCard} /> mot <SpelkortFace rank={r.opponent} card={r.opponentCard} /> · {r.winner === "you" ? "Du" : r.winner === "opponent" ? view.opponent.username : "Ingen"}</span>
               </li>
             ))}
           </ol>

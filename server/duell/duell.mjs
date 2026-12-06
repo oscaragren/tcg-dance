@@ -29,10 +29,24 @@ const limitMessage = (who) =>
 /**
  * @param {{ db: import("better-sqlite3").Database, clock: { now(): number }, random: () => number,
  *           reservations: ReturnType<typeof import("../reservations.mjs").createReservations>,
- *           ensurePlayerState: (userId: string) => void }} deps
+ *           ensurePlayerState: (userId: string) => void, lineup: ReturnType<typeof import("./lineup.mjs").createLineup>,
+ *           catalogCards: { id: string, name: string, rarity: string, collectionId: string }[] }} deps
  */
-export function createDuells({ db, clock, random, reservations, ensurePlayerState }) {
+export function createDuells({ db, clock, random, reservations, ensurePlayerState, lineup, catalogCards }) {
   const nowIso = () => new Date(clock.now()).toISOString();
+  const cardsById = new Map(catalogCards.map((c) => [c.id, c]));
+  /** A Card as the Duell views show it (the Card is only a skin), or null for an empty slot or an unknown id. */
+  const showCard = (id) => {
+    const c = id ? cardsById.get(id) : null;
+    return c ? { id: c.id, name: c.name, rarity: c.rarity, collectionId: c.collectionId } : null;
+  };
+  /** Five different random Cards from the Card pool for Peppe, in Spelkort order. */
+  function drawPeppeLineup() {
+    const pool = catalogCards.map((c) => c.id);
+    const picked = [];
+    while (picked.length < 5 && pool.length > 0) picked.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
+    return picked;
+  }
 
   const getDuell = db.prepare("SELECT * FROM duells WHERE id = ?");
   const getUser = db.prepare("SELECT id, username FROM users WHERE id = ?");
@@ -251,8 +265,9 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     const isBot = getDuell.get(duellId).is_bot === 1;
     // The bot plays its Spelkort the moment the round starts; the view keeps it hidden until the player has played.
     const botSpelkort = isBot ? botPick(random, roundsOf.all(duellId).map((r) => r.opponent_spelkort)) : null;
-    db.prepare("INSERT INTO duell_rounds (duell_id, round_no, poangkort, opponent_spelkort, started_at) VALUES (?, ?, ?, ?, ?)")
-      .run(duellId, roundNo, poangkort, botSpelkort, nowIso());
+    const botCard = botSpelkort ? (JSON.parse(getDuell.get(duellId).bot_lineup ?? "[]")[botSpelkort - 1] ?? null) : null;
+    db.prepare("INSERT INTO duell_rounds (duell_id, round_no, poangkort, opponent_spelkort, opponent_card, started_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(duellId, roundNo, poangkort, botSpelkort, botCard, nowIso());
   }
 
   /** Start a Botduell: hold the fixed Insats and begin at once, the bot having already played round 1. */
@@ -261,8 +276,8 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     inTransaction(() => {
       if (botDuellInProgress.get(userId)) throw new DuellError(409, "Du har redan en pågående Botduell.");
       db.prepare(
-        "INSERT INTO duells (id, challenger_user_id, opponent_user_id, insats, status, created_at, is_bot) VALUES (?, ?, NULL, ?, 'pending', ?, 1)",
-      ).run(id, userId, BOT_INSATS, nowIso());
+        "INSERT INTO duells (id, challenger_user_id, opponent_user_id, insats, status, created_at, is_bot, bot_lineup) VALUES (?, ?, NULL, ?, 'pending', ?, 1, ?)",
+      ).run(id, userId, BOT_INSATS, nowIso(), JSON.stringify(drawPeppeLineup()));
       hold(userId, id, BOT_INSATS);
       startDuell(load(id));
     });
@@ -295,8 +310,9 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
       const current = rounds[rounds.length - 1];
       if (current[`${side}_spelkort`] !== null) throw new DuellError(409, "Du har redan spelat den här rundan.");
       if (rounds.some((r) => r[`${side}_spelkort`] === spelkort)) throw new DuellError(409, "Du har redan spelat det Spelkortet.");
-      db.prepare(`UPDATE duell_rounds SET ${side}_spelkort = ? WHERE duell_id = ? AND round_no = ?`)
-        .run(spelkort, id, current.round_no);
+      // The round keeps the Card shown now (null when the slot is empty), whatever happens to the Lineup later.
+      db.prepare(`UPDATE duell_rounds SET ${side}_spelkort = ?, ${side}_card = ? WHERE duell_id = ? AND round_no = ?`)
+        .run(spelkort, lineup.cards(userId)[spelkort - 1], id, current.round_no);
       const updated = roundsOf.all(id);
       if (!isResolved(updated[updated.length - 1])) return;
       if (updated.length < ROUNDS) {
@@ -366,9 +382,21 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
 
   // ── Views ──────────────────────────────────────────────────────────────────
 
-  const handFor = (rounds, side, visibleRounds) => SPELKORT.map((s) => ({
-    ...s, used: visibleRounds(rounds).some((r) => r[`${side}_spelkort`] === s.rank),
-  }));
+  /**
+   * One side's five Spelkort: used ones show the Card stored when they were played, unused ones the
+   * current Lineup (`lineupCards`, all null when it must stay hidden). An empty slot has no card.
+   */
+  const handFor = (rounds, side, visibleRounds, lineupCards) => SPELKORT.map((s) => {
+    const played = visibleRounds(rounds).find((r) => r[`${side}_spelkort`] === s.rank);
+    return { ...s, used: !!played, card: showCard(played ? played[`${side}_card`] : lineupCards[s.rank - 1]) };
+  });
+
+  const NO_CARDS = Array(5).fill(null);
+  /** The opponent's Lineup, only once the Duell has started (never on an Utmaning). */
+  const opponentLineup = (row, otherId) => {
+    if (row.status === "pending") return NO_CARDS;
+    return row.is_bot ? JSON.parse(row.bot_lineup ?? "[]").concat(NO_CARDS).slice(0, 5) : lineup.cards(otherId);
+  };
 
   /** One Duell as the given participant may see it: the opponent's current Spelkort is never included. */
   function view(userId, id) {
@@ -390,14 +418,15 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
       deadline: current ? new Date(roundDeadline(Date.parse(current.started_at))).toISOString() : null,
       youPlayed: current ? current[`${me}_spelkort`] !== null : false,
       opponentPlayed: current ? current[`${them}_spelkort`] !== null : false,
-      yourHand: handFor(rounds, me, (rs) => rs),
-      opponentHand: handFor(rounds, them, (rs) => rs.filter(isResolved)),
+      yourHand: handFor(rounds, me, (rs) => rs, lineup.cards(userId)),
+      opponentHand: handFor(rounds, them, (rs) => rs.filter(isResolved), opponentLineup(row, otherId)),
       score: { you: total[me], opponent: total[them] },
       rounds: resolved.map((r) => {
         const w = roundWinner(r.challenger_spelkort, r.opponent_spelkort);
         return {
           round: r.round_no, poangkort: r.poangkort,
           you: r[`${me}_spelkort`], opponent: r[`${them}_spelkort`],
+          youCard: showCard(r[`${me}_card`]), opponentCard: showCard(r[`${them}_card`]),
           winner: w === null ? null : w === me ? "you" : "opponent",
         };
       }),

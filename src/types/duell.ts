@@ -4,7 +4,9 @@ export type DuellPlayer = { id: string; username: string };
 
 /** One Spelkort as the server defines it; the rank (1 weakest to 5 strongest) is what is displayed. */
 export type SpelkortDef = { rank: number };
-export type HandCard = SpelkortDef & { used: boolean };
+/** The Card a Spelkort shows (only a skin); null for an empty slot, a Card that left, an opponent not yet revealed, or an old round. */
+export type DuellCard = { id: string; name: string; rarity: string; collectionId: string };
+export type HandCard = SpelkortDef & { used: boolean; card: DuellCard | null };
 
 export type DuellListItem = {
   id: string;
@@ -59,6 +61,8 @@ export type DuellRoundLog = {
   poangkort: number;
   you: number;
   opponent: number;
+  youCard: DuellCard | null;
+  opponentCard: DuellCard | null;
   winner: "you" | "opponent" | null;
 };
 
