@@ -10,6 +10,7 @@ import { fetchLineup, answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, s
 import { DuelliganSection } from "./DuelliganSection";
 import { LineupEditor } from "./LineupEditor";
 import { CreateDuell, Panel } from "./CreateDuell";
+import { DuellHelpButton } from "./DuellExplainer";
 
 const cardById = new Map(cards.map((c) => [c.id, c]));
 const UTMANING_HOURS = 48;
@@ -151,7 +152,7 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-5 overflow-x-hidden px-4 py-3">
-      <h1 className="font-display text-2xl font-bold">Duell</h1>
+      <div className="flex items-center justify-between"><h1 className="font-display text-2xl font-bold">Duell</h1><DuellHelpButton /></div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {!lineupComplete && (
         <p role="alert" className="rounded-md border border-danger/40 px-3 py-2 text-sm">
