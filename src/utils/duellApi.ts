@@ -28,6 +28,12 @@ export const startBotduell = () =>
 export const playSpelkort = (id: string, spelkort: number) =>
   thenRefreshBalance(post<DuellView>(`/api/duell/${id}/play`, { spelkort }));
 
+export type Lineup = { cards: (string | null)[]; complete: boolean };
+export const fetchLineup = () => requestJson<Lineup>("/api/duell/lineup", { method: "GET" });
+/** Put a Card in a slot (1-5); a Card already in another slot swaps places with it. */
+export const setLineupSlot = (slot: number, cardId: string) =>
+  requestJson<Lineup>(`/api/duell/lineup/${slot}`, { method: "PUT", body: JSON.stringify({ cardId }) });
+
 export const fetchDuelligan = () => requestJson<Duelligan>("/api/duell/duelligan", { method: "GET" });
 
 export const fetchOpenUtmaningar = (sort: "insats" | "date") =>

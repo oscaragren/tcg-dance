@@ -7,6 +7,7 @@ import type { DuellListItem, DuellOverview, OpenUtmaning } from "../../types/due
 import type { UserSearchResult } from "../../types/game";
 import { answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, publishOpenUtmaning, sendUtmaning, startBotduell, takeOpenUtmaning } from "../../utils/duellApi";
 import { DuelliganSection } from "./DuelliganSection";
+import { LineupEditor } from "./LineupEditor";
 import { fetchFavoriter, searchUsers } from "../../utils/gameApi";
 
 const MIN_INSATS = 5;
@@ -226,6 +227,8 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
       {error && <p role="alert" className="px-4 text-sm text-danger">{error}</p>}
 
       <DuelliganSection reloadKey={overview} />
+
+      <Section title="Din Lineup"><LineupEditor /></Section>
 
       <Section title="Utmana en spelare"><NewUtmaning onSent={load} /></Section>
 
