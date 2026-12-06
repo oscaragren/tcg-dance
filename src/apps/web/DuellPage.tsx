@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../../components/shared/ui/button";
-import { Input } from "../../components/shared/ui/input";
 import type { AuthUser } from "../../types/auth";
 import type { DuellListItem, DuellOverview, OpenUtmaning } from "../../types/duell";
-import type { UserSearchResult } from "../../types/game";
-import { fetchLineup, answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, publishOpenUtmaning, sendUtmaning, startBotduell, takeOpenUtmaning } from "../../utils/duellApi";
+import { fetchLineup, answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, startBotduell, takeOpenUtmaning } from "../../utils/duellApi";
 import { DuelliganSection } from "./DuelliganSection";
 import { LineupEditor } from "./LineupEditor";
-import { fetchFavoriter, searchUsers } from "../../utils/gameApi";
-
-const MIN_INSATS = 5;
+import { CreateDuell, Panel } from "./CreateDuell";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -25,80 +21,11 @@ const Empty = ({ children }: { children: React.ReactNode }) => (
   <p className="rounded-xl border border-dashed border-hairline-strong bg-surface p-4 text-center text-sm text-secondary">{children}</p>
 );
 
-/** Search for a player and send them an Utmaning with an Insats. */
-function NewUtmaning({ onSent }: { onSent: () => void }) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<UserSearchResult[]>([]);
-  const [target, setTarget] = useState<UserSearchResult | null>(null);
-  const [insats, setInsats] = useState(String(MIN_INSATS));
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const [favoriter, setFavoriter] = useState<UserSearchResult[]>([]);
-  useEffect(() => { fetchFavoriter().then(setFavoriter).catch(() => {}); }, []);
-
-  useEffect(() => {
-    if (target || query.trim().length < 2) { setResults([]); return; }
-    let live = true;
-    searchUsers(query.trim()).then((r) => { if (live) setResults(r); }).catch(() => {});
-    return () => { live = false; };
-  }, [query, target]);
-
-  async function send() {
-    if (!target) return;
-    setBusy(true); setError(null);
-    try {
-      await sendUtmaning(target.id, Number(insats));
-      setTarget(null); setQuery(""); setInsats(String(MIN_INSATS));
-      onSent();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Kunde inte skicka utmaningen.");
-    } finally { setBusy(false); }
-  }
-
-  return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-surface p-4">
-      {target ? (
-        <p className="flex items-center justify-between">
-          <span>Utmana <strong>{target.username}</strong></span>
-          <Button variant="ghost" size="sm" onClick={() => setTarget(null)}>Byt spelare</Button>
-        </p>
-      ) : (
-        <>
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Sök spelare" aria-label="Sök spelare" />
-          {(query.trim().length < 2 ? favoriter : results).length > 0 && (
-            <ul className="divide-y rounded-lg border">
-              {(query.trim().length < 2 ? favoriter : results).map((u) => (
-                <li key={u.id}>
-                  <button type="button" className="min-h-11 w-full px-3 text-left hover:bg-raised" onClick={() => setTarget(u)}>
-                    {u.isFavorit || query.trim().length < 2 ? "★ " : ""}{u.username}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-      {target && (
-        <div className="flex items-end gap-2">
-          <label className="flex flex-1 flex-col gap-1 text-sm text-secondary">
-            Insats (minst {MIN_INSATS} diamanter)
-            <Input type="number" min={MIN_INSATS} step={1} value={insats} onChange={(e) => setInsats(e.target.value)} />
-          </label>
-          <Button onClick={send} disabled={busy}>Skicka utmaning</Button>
-        </div>
-      )}
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    </div>
-  );
-}
-
-/** Public list of Öppna utmaningar plus a form to publish one. */
+/** Public list of Öppna utmaningar. */
 function OpenUtmaningar({ onChanged }: { onChanged: () => void }) {
   const navigate = useNavigate();
   const [sort, setSort] = useState<"insats" | "date">("insats");
   const [open, setOpen] = useState<OpenUtmaning[] | null>(null);
-  const [insats, setInsats] = useState(String(MIN_INSATS));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -115,13 +42,6 @@ function OpenUtmaningar({ onChanged }: { onChanged: () => void }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-end gap-2 rounded-xl border bg-surface p-4">
-        <label className="flex flex-1 flex-col gap-1 text-sm text-secondary">
-          Insats (minst {MIN_INSATS} diamanter)
-          <Input type="number" min={MIN_INSATS} step={1} value={insats} onChange={(e) => setInsats(e.target.value)} />
-        </label>
-        <Button disabled={busy} onClick={() => run(() => publishOpenUtmaning(Number(insats)))}>Publicera</Button>
-      </div>
       <div className="flex gap-2" role="group" aria-label="Sortera">
         <Button size="sm" variant={sort === "insats" ? "default" : "outline"} onClick={() => setSort("insats")}>Insats</Button>
         <Button size="sm" variant={sort === "date" ? "default" : "outline"} onClick={() => setSort("date")}>Datum</Button>
@@ -192,6 +112,8 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
   const [overview, setOverview] = useState<DuellOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lineupComplete, setLineupComplete] = useState(true);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [openReload, setOpenReload] = useState(0);
   useEffect(() => { if (currentUser) fetchLineup().then((l) => setLineupComplete(l.complete)).catch(() => {}); }, [currentUser]);
 
   const load = useCallback(() => {
@@ -237,13 +159,18 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
 
       <Section title="Din Lineup"><LineupEditor onChange={(l) => setLineupComplete(l.complete)} /></Section>
 
-      <Section title="Utmana en spelare"><NewUtmaning onSent={load} /></Section>
+      <div className="mx-4">
+        <Button className="w-full" size="lg" onClick={() => setCreateOpen(true)}>Skapa duell</Button>
+      </div>
+      <Panel open={createOpen} close={() => setCreateOpen(false)} title="Skapa duell">
+        <CreateDuell onDone={() => { setCreateOpen(false); load(); setOpenReload((n) => n + 1); }} />
+      </Panel>
 
       <Section title="Botduell">
         <Botduell inProgress={Boolean(overview?.inProgress.some((d) => d.bot))} onStarted={load} />
       </Section>
 
-      <Section title="Öppna utmaningar"><OpenUtmaningar onChanged={load} /></Section>
+      <Section title="Öppna utmaningar"><OpenUtmaningar key={openReload} onChanged={load} /></Section>
 
       <Section title="Pågående Duell">
         {overview && overview.inProgress.length > 0 ? (
