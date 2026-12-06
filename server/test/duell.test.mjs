@@ -471,16 +471,21 @@ test("an untaken offer expires after 48 hours with a refund", async () => {
   assert.deepEqual(await balance(alice), [500, 0]);
 });
 
-test("at most 5 open challenges, Öppna utmaningar and sent Utmaningar together", async () => {
-  for (let i = 0; i < 3; i++) assert.equal((await publish(alice, 5)).status, 201);
-  for (let i = 0; i < 2; i++) assert.equal((await challenge(alice, bob, 5)).status, 201);
+test("at most 5 Öppna utmaningar; Utmaningar till en spelare are not counted and have no cap", async () => {
+  for (let i = 0; i < 5; i++) assert.equal((await publish(alice, 5)).status, 201);
   const o = await publish(alice, 5);
   assert.equal(o.status, 409);
   assert.match(o.body.message, /5 öppna utmaningar/);
-  assert.equal((await challenge(alice, carol, 5)).status, 409);
-  // taken ones no longer count
-  const [first] = await openList(alice);
+  // Utmaningar till en spelare are allowed on top of a full set of Öppna utmaningar, any number
+  for (let i = 0; i < 6; i++) assert.equal((await challenge(alice, bob, 5)).status, 201);
+  assert.equal((await challenge(alice, carol, 5)).status, 201);
+  // taken ones free the cap
+  const [first, second] = await openList(alice);
   assert.equal((await take(bob, first.id)).status, 200);
+  assert.equal((await publish(alice, 5)).status, 201);
+  assert.equal((await publish(alice, 5)).status, 409);
+  // cancelled ones free it too
+  assert.equal((await act(alice, second.id, "cancel")).status, 200);
   assert.equal((await publish(alice, 5)).status, 201);
 });
 
