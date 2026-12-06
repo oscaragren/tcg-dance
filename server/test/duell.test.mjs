@@ -8,7 +8,7 @@ const IN_ORDER = seededRandom([0.99]);
 
 let t, alice, bob, carol;
 async function setup(random = IN_ORDER) {
-  t = await startTestApp({ clock: fakeClock("2026-03-10T12:00:00+01:00"), random });
+  t = await startTestApp({ lineups: true, clock: fakeClock("2026-03-10T12:00:00+01:00"), random });
   alice = await t.registerPlayer();
   bob = await t.registerPlayer();
   carol = await t.registerPlayer();

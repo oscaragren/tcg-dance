@@ -5,7 +5,7 @@ import { Input } from "../../components/shared/ui/input";
 import type { AuthUser } from "../../types/auth";
 import type { DuellListItem, DuellOverview, OpenUtmaning } from "../../types/duell";
 import type { UserSearchResult } from "../../types/game";
-import { answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, publishOpenUtmaning, sendUtmaning, startBotduell, takeOpenUtmaning } from "../../utils/duellApi";
+import { fetchLineup, answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, publishOpenUtmaning, sendUtmaning, startBotduell, takeOpenUtmaning } from "../../utils/duellApi";
 import { DuelliganSection } from "./DuelliganSection";
 import { LineupEditor } from "./LineupEditor";
 import { fetchFavoriter, searchUsers } from "../../utils/gameApi";
@@ -191,6 +191,8 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
   const navigate = useNavigate();
   const [overview, setOverview] = useState<DuellOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lineupComplete, setLineupComplete] = useState(true);
+  useEffect(() => { if (currentUser) fetchLineup().then((l) => setLineupComplete(l.complete)).catch(() => {}); }, [currentUser]);
 
   const load = useCallback(() => {
     fetchDuellOverview().then(setOverview).catch((e) => setError(e instanceof Error ? e.message : "Kunde inte ladda Duell."));
@@ -225,10 +227,15 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
         <p className="text-sm text-secondary">Fem rundor, högst poäng tar båda insatserna.</p>
       </header>
       {error && <p role="alert" className="px-4 text-sm text-danger">{error}</p>}
+      {!lineupComplete && (
+        <p role="alert" className="mx-4 rounded-md border border-danger/40 px-3 py-2 text-sm">
+          <strong>Fyll din Lineup.</strong> Du behöver fem olika kort i din Lineup för att skapa, ta eller acceptera en utmaning och för att spela Botduell.
+        </p>
+      )}
 
       <DuelliganSection reloadKey={overview} />
 
-      <Section title="Din Lineup"><LineupEditor /></Section>
+      <Section title="Din Lineup"><LineupEditor onChange={(l) => setLineupComplete(l.complete)} /></Section>
 
       <Section title="Utmana en spelare"><NewUtmaning onSent={load} /></Section>
 

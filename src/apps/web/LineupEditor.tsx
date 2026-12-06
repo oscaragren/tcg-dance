@@ -12,7 +12,7 @@ const cardById = new Map(cards.map((c) => [c.id, c]));
  * of the player's own Cards. Pick a slot, then a Card from the Collection; a Card
  * already in another slot swaps places with the picked slot.
  */
-export function LineupEditor() {
+export function LineupEditor({ onChange }: { onChange?: (lineup: Lineup) => void } = {}) {
   const [lineup, setLineup] = useState<Lineup | null>(null);
   const [owned, setOwned] = useState<string[]>([]);
   const [slot, setSlot] = useState<number | null>(null);
@@ -29,7 +29,9 @@ export function LineupEditor() {
     if (slot === null) return;
     setError(null);
     try {
-      setLineup(await setLineupSlot(slot, cardId));
+      const next = await setLineupSlot(slot, cardId);
+      setLineup(next);
+      onChange?.(next);
       setSlot(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Kunde inte ändra Lineup.");

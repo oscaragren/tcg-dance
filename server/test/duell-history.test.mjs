@@ -9,7 +9,7 @@ const DAY = 24 * 60 * 60 * 1000;
 let t, clock, a, b;
 beforeEach(async () => {
   clock = fakeClock("2026-03-10T12:00:00+01:00");
-  t = await startTestApp({ clock, random: seededRandom([0.99]) });
+  t = await startTestApp({ lineups: true, clock, random: seededRandom([0.99]) });
   a = await t.registerPlayer(); b = await t.registerPlayer();
   for (const p of [a, b]) t.db.prepare("UPDATE player_state SET diamonds = 1000 WHERE user_id = ?").run(p.userId);
 });

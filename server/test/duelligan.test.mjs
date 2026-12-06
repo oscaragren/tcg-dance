@@ -8,7 +8,7 @@ const DRAW = [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]];
 
 let t, players;
 async function setup(at = "2026-03-10T12:00:00+01:00") {
-  t = await startTestApp({ clock: fakeClock(at), random: seededRandom([0.99]) });
+  t = await startTestApp({ lineups: true, clock: fakeClock(at), random: seededRandom([0.99]) });
   players = [];
   for (let i = 0; i < 5; i++) {
     const p = await t.registerPlayer();

@@ -5,7 +5,7 @@ import { fakeClock, seededRandom, startTestApp } from "./harness.mjs";
 let t, clock, admin, a, b, c;
 beforeEach(async () => {
   clock = fakeClock("2026-03-10T12:00:00+01:00");
-  t = await startTestApp({ clock, random: seededRandom([0.99]) });
+  t = await startTestApp({ lineups: true, clock, random: seededRandom([0.99]) });
   admin = await t.adminCookie();
   [a, b, c] = [await t.registerPlayer(), await t.registerPlayer(), await t.registerPlayer()];
   for (const p of [a, b, c]) t.db.prepare("UPDATE player_state SET diamonds = 1000 WHERE user_id = ?").run(p.userId);

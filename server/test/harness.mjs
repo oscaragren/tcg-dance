@@ -61,7 +61,7 @@ export const TEST_CATALOG = {
  * Build the app against a fresh in-memory database and listen on a free port.
  * Returns helpers; call `close()` when done.
  */
-export async function startTestApp({ clock = fakeClock(), random = seededRandom([0]), mailer = fakeMailer(), catalog = TEST_CATALOG } = {}) {
+export async function startTestApp({ clock = fakeClock(), random = seededRandom([0]), mailer = fakeMailer(), catalog = TEST_CATALOG, lineups = false } = {}) {
   const db = openDatabase(":memory:");
   const { app, runRelaunchMigration, sweep, holdPendingTrades, lineupBoot } = await createApp({
     db, clock, random, mailer, catalog,
@@ -97,6 +97,11 @@ export async function startTestApp({ clock = fakeClock(), random = seededRandom(
     });
     if (res.status !== 201) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
     const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    // `lineups: true` gives every player a complete Lineup without touching their Collection.
+    if (lineups) {
+      const put = db.prepare("INSERT INTO lineups (user_id, slot, card_id) VALUES (?, ?, ?)");
+      for (let slot = 1; slot <= 5; slot++) put.run(res.body.user.id, slot, `test-card-${slot}`);
+    }
     return { cookie, userId: res.body.user.id, username: `p${n}` };
   }
 

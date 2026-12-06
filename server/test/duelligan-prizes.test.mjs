@@ -8,7 +8,7 @@ const WEEK_END = "2026-03-15T22:00:00+01:00";
 
 let t, players;
 async function setup(catalog = TEST_CATALOG, count = 14) {
-  t = await startTestApp({ clock: fakeClock("2026-03-10T12:00:00+01:00"), random: seededRandom([0.99]), catalog });
+  t = await startTestApp({ lineups: true, clock: fakeClock("2026-03-10T12:00:00+01:00"), random: seededRandom([0.99]), catalog });
   players = [];
   for (let i = 0; i < count; i++) {
     const p = await t.registerPlayer();

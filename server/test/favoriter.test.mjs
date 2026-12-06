@@ -4,7 +4,7 @@ import { fakeClock, startTestApp } from "./harness.mjs";
 
 let t, alice, bob, carol;
 beforeEach(async () => {
-  t = await startTestApp({ clock: fakeClock("2026-03-10T12:00:00+01:00") });
+  t = await startTestApp({ lineups: true, clock: fakeClock("2026-03-10T12:00:00+01:00") });
   alice = await t.registerPlayer();
   bob = await t.registerPlayer();
   carol = await t.registerPlayer();
