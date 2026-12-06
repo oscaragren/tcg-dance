@@ -11,6 +11,7 @@ import { createReservations, InsufficientDiamonds, TRADE_SOURCE, DUELL_SOURCE } 
 import { createDuells, DuellError } from "./duell/duell.mjs";
 import { createDuelligan, AdminError } from "./duell/duelligan.mjs";
 import { registerDuellRoutes } from "./duell/routes.mjs";
+import { createLineup } from "./duell/lineup.mjs";
 import { createFavoriter, registerFavoriterRoutes } from "./favoriter.mjs";
 import { getMaintenance, setMaintenance, liftMaintenanceIfDue } from "./maintenance.mjs";
 import { LUCKA_COUNT, luckaDate, luckaDayOn, julkalenderProblems } from "./julkalender.mjs";
@@ -557,6 +558,9 @@ function buildWeeklyGoalsResponse(userId) {
   };
 }
 
+const lineup = createLineup({ db });
+lineup.autofillAll(); // first boot after release; a no-op for players who already have a Lineup
+
 // Every Copy a player receives goes through here so the "ever held" record
 // stays complete. Returns true when the Card is new to the player's Collection.
 const stmtMarkEverOwned = db.prepare("INSERT OR IGNORE INTO ever_owned_cards (user_id, card_id) VALUES (?, ?)");
@@ -564,6 +568,7 @@ const stmtInsertOwned = db.prepare("INSERT INTO owned_cards (user_id, card_id) V
 function grantCard(userId, cardId) {
   const isNew = stmtMarkEverOwned.run(userId, cardId).changes > 0;
   stmtInsertOwned.run(userId, cardId);
+  lineup.autofill(userId);
   return isNew;
 }
 
@@ -830,7 +835,7 @@ const duelligan = createDuelligan({
   },
 });
 registerDuellRoutes(app, {
-  authed, duells, duelligan,
+  authed, duells, duelligan, lineup,
   creditDiamonds(userId, amount) {
     ensurePlayerState(userId);
     db.prepare("UPDATE player_state SET diamonds = diamonds + ? WHERE user_id = ?").run(amount, userId);
@@ -4401,5 +4406,5 @@ function runRelaunchMigrationNow(options) {
   }, options);
 }
 
-return { app, startBackgroundJobs, runRelaunchMigration: runRelaunchMigrationNow, sweep() { settleExpired(); settleDuelligan(); }, holdPendingTrades };
+return { app, lineupBoot: lineup.autofillAll, startBackgroundJobs, runRelaunchMigration: runRelaunchMigrationNow, sweep() { settleExpired(); settleDuelligan(); }, holdPendingTrades };
 }

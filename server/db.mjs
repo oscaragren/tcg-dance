@@ -237,6 +237,30 @@ db.exec(`
   );
 `);
 
+// Lineup: a player's five Spelkort slots (1 weakest .. 5 strongest), each with
+// one distinct Card. An empty slot has no row. The triggers empty a slot the
+// moment its Card's last Copy leaves the Collection (Trade, upgrade, reset), so
+// no removal path has to know about the Lineup. See server/duell/lineup.mjs.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS lineups (
+    user_id TEXT NOT NULL REFERENCES users(id),
+    slot    INTEGER NOT NULL CHECK (slot BETWEEN 1 AND 5),
+    card_id TEXT NOT NULL,
+    PRIMARY KEY (user_id, slot),
+    UNIQUE (user_id, card_id)
+  );
+  CREATE TRIGGER IF NOT EXISTS lineups_card_deleted AFTER DELETE ON owned_cards
+  BEGIN
+    DELETE FROM lineups WHERE user_id = OLD.user_id AND card_id = OLD.card_id
+      AND NOT EXISTS (SELECT 1 FROM owned_cards WHERE user_id = OLD.user_id AND card_id = OLD.card_id);
+  END;
+  CREATE TRIGGER IF NOT EXISTS lineups_card_moved AFTER UPDATE OF user_id ON owned_cards
+  BEGIN
+    DELETE FROM lineups WHERE user_id = OLD.user_id AND card_id = OLD.card_id
+      AND NOT EXISTS (SELECT 1 FROM owned_cards WHERE user_id = OLD.user_id AND card_id = OLD.card_id);
+  END;
+`);
+
 if (db.prepare("SELECT COUNT(*) as n FROM pragma_table_info('duells') WHERE name = 'is_bot'").get().n === 0) {
   db.exec("ALTER TABLE duells ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0");
 }
