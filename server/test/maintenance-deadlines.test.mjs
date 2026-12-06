@@ -8,7 +8,7 @@ const DAY = 24 * HOUR;
 
 let t, admin, alice, bob;
 beforeEach(async () => {
-  t = await startTestApp({ clock: fakeClock("2026-03-10T12:00:00+01:00") });
+  t = await startTestApp({ lineups: true, clock: fakeClock("2026-03-10T12:00:00+01:00") });
   admin = await t.adminCookie();
   alice = await t.registerPlayer();
   bob = await t.registerPlayer();

@@ -8,7 +8,7 @@ const HOUR = 3_600_000;
 
 let t, admin, players;
 beforeEach(async () => {
-  t = await startTestApp({ clock: fakeClock("2026-03-10T12:00:00+01:00"), random: seededRandom([0.99, 0.99, 0.99, 0.99, 0, 0, 0, 0, 0]) });
+  t = await startTestApp({ lineups: true, clock: fakeClock("2026-03-10T12:00:00+01:00"), random: seededRandom([0.99, 0.99, 0.99, 0.99, 0, 0, 0, 0, 0]) });
   admin = await t.adminCookie();
   players = [];
   for (let i = 0; i < 4; i++) {

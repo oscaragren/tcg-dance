@@ -11,7 +11,7 @@ const HOUR = 3_600_000;
 let t, clock, alice, bob;
 async function setup(values = BOT_WEAKEST_FIRST) {
   clock = fakeClock("2026-03-10T12:00:00+01:00");
-  t = await startTestApp({ clock, random: seededRandom(values) });
+  t = await startTestApp({ lineups: true, clock, random: seededRandom(values) });
   alice = await t.registerPlayer();
   bob = await t.registerPlayer();
   for (const p of [alice, bob]) fund(p, 500);

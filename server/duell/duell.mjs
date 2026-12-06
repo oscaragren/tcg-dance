@@ -31,7 +31,7 @@ const limitMessage = (who) =>
  *           reservations: ReturnType<typeof import("../reservations.mjs").createReservations>,
  *           ensurePlayerState: (userId: string) => void }} deps
  */
-export function createDuells({ db, clock, random, reservations, ensurePlayerState }) {
+export function createDuells({ db, clock, random, reservations, ensurePlayerState, lineup }) {
   const nowIso = () => new Date(clock.now()).toISOString();
 
   const getDuell = db.prepare("SELECT * FROM duells WHERE id = ?");
@@ -65,6 +65,11 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     }
   }
 
+  /** Every way into a Duell needs a complete Lineup; Duells already running never ask. */
+  function requireLineup(userId) {
+    if (!lineup.view(userId).complete) throw new DuellError(409, "Fyll din Lineup med fem kort innan du duellerar.");
+  }
+
   function requireActiveRoom(userId, who) {
     if (countActive.get(userId, userId).n >= MAX_DUELLS_IN_PROGRESS) throw new DuellError(409, limitMessage(who));
   }
@@ -94,6 +99,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     if (!getUser.get(opponentUserId)) throw new DuellError(404, "Spelaren hittades inte.");
     const id = crypto.randomUUID();
     inTransaction(() => {
+      requireLineup(userId);
       requireActiveRoom(userId, "Du");
       requireOpenRoom(userId);
       insertPending(id, userId, opponentUserId, insats);
@@ -113,6 +119,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     requireValidInsats(insats);
     const id = crypto.randomUUID();
     inTransaction(() => {
+      requireLineup(userId);
       requireOpenRoom(userId);
       insertPending(id, userId, null, insats);
     });
@@ -131,6 +138,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
       if (row.status !== "pending") throw new DuellError(409, "Den öppna utmaningen finns inte längre.");
       if (row.opponent_user_id !== null) throw new DuellError(404, "Den öppna utmaningen hittades inte.");
       if (row.challenger_user_id === userId) throw new DuellError(400, "Du kan inte ta din egen utmaning.");
+      requireLineup(userId);
       requireActiveRoom(userId, "Du");
       requireActiveRoom(row.challenger_user_id, user(row.challenger_user_id).username);
       hold(userId, id, row.insats);
@@ -171,6 +179,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     inTransaction(() => {
       const row = pendingFor(id);
       if (row.opponent_user_id !== userId) throw new DuellError(403, "Utmaningen är inte till dig.");
+      requireLineup(userId);
       requireActiveRoom(userId, "Du");
       requireActiveRoom(row.challenger_user_id, user(row.challenger_user_id).username);
       hold(userId, id, row.insats);
@@ -259,6 +268,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
   function startBotduell(userId) {
     const id = crypto.randomUUID();
     inTransaction(() => {
+      requireLineup(userId);
       if (botDuellInProgress.get(userId)) throw new DuellError(409, "Du har redan en pågående Botduell.");
       db.prepare(
         "INSERT INTO duells (id, challenger_user_id, opponent_user_id, insats, status, created_at, is_bot) VALUES (?, ?, NULL, ?, 'pending', ?, 1)",
