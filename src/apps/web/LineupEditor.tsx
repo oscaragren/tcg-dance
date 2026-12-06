@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { CardPlaceholder } from "../../components/web/CardPlaceholder";
-import { cards } from "../../data/cards";
 import { fetchLineup, setLineupSlot, type Lineup } from "../../utils/duellApi";
 import { fetchGameState } from "../../utils/gameApi";
+import { cardById, errorMessage } from "../../utils/duellHelpers";
 
 const SLOTS = [1, 2, 3, 4, 5];
-const cardById = new Map(cards.map((c) => [c.id, c]));
 
 /**
  * Edit the Lineup: five numbered Spelkort (1 weakest, 5 strongest), each with one
@@ -34,7 +33,7 @@ export function LineupEditor({ onChange }: { onChange?: (lineup: Lineup) => void
       onChange?.(next);
       setSlot(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Kunde inte ändra Lineup.");
+      setError(errorMessage(e, "Kunde inte ändra Lineup."));
     }
   }
 

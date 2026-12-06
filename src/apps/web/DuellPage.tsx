@@ -3,21 +3,19 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../../components/shared/ui/button";
 import { CardThumb } from "../../components/web/CardThumb";
 import { DiamondIcon } from "../../components/web/DiamondIcon";
-import { cards } from "../../data/cards";
 import type { AuthUser } from "../../types/auth";
 import type { DuellInProgress, DuellListItem, DuellOverview, OpenUtmaning } from "../../types/duell";
 import { fetchLineup, answerUtmaning, fetchDuellOverview, fetchOpenUtmaningar, startBotduell, takeOpenUtmaning, type Lineup } from "../../utils/duellApi";
+import { cardById, errorMessage } from "../../utils/duellHelpers";
 import { LineupEditor } from "./LineupEditor";
 import { CreateDuell, Panel } from "./CreateDuell";
 import { DuellHelpButton } from "./DuellExplainer";
 
-const cardById = new Map(cards.map((c) => [c.id, c]));
 const UTMANING_HOURS = 48;
 const SHOWN = 4;
 const MAX_OPEN = 5;
 const BOT_INSATS = 10;
 
-const message = (e: unknown, fallback = "Något gick fel.") => (e instanceof Error ? e.message : fallback);
 const hoursLeft = (createdAt: string) => Math.max(0, Math.ceil((new Date(createdAt).getTime() + UTMANING_HOURS * 3_600_000 - Date.now()) / 3_600_000));
 
 const Empty = ({ children }: { children: React.ReactNode }) => (
@@ -49,13 +47,16 @@ function SortChips({ sort, onPick, large }: { sort: Sort; onPick: (by: SortKey) 
   );
 }
 
-function UtmaningCard({ title, sub, insats, children }: { title: string; sub: string; insats: number; children: React.ReactNode }) {
+const NEED_LINEUP = "Fyll din Lineup";
+
+function UtmaningCard({ title, sub, insats, children, hint }: { title: string; sub: string; insats: number; children: React.ReactNode; hint?: string }) {
   return (
     <div className="rounded-xl bg-background/60 p-2">
       <b className="block break-words text-sm leading-tight">{title}</b>
       <span className="text-[11px] text-secondary">{sub}</span>
       <b className="mt-1 flex items-center gap-1 text-sm">{insats}<DiamondIcon size={12} /></b>
       <div className="mt-2 flex gap-1">{children}</div>
+      {hint && <span className="mt-1 block text-[11px] font-bold text-danger">{hint}</span>}
     </div>
   );
 }
@@ -64,7 +65,7 @@ const takeBtn = "min-h-9 flex-1 rounded-lg bg-diamonds py-1.5 text-xs font-bold 
 const quietBtn = "min-h-9 flex-1 rounded-lg bg-raised py-1.5 text-xs disabled:opacity-50";
 
 /** Play the bar's bot (Peppe) for a fixed Insats; one at a time. */
-function BotduellButton({ inProgress, onError }: { inProgress: boolean; onError: (m: string) => void }) {
+function BotduellButton({ inProgress, lineupComplete, onError }: { inProgress: boolean; lineupComplete: boolean; onError: (m: string) => void }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   async function start() {
@@ -73,13 +74,13 @@ function BotduellButton({ inProgress, onError }: { inProgress: boolean; onError:
       const { duellId } = await startBotduell();
       navigate(`/duell/${duellId}`);
     } catch (e) {
-      onError(message(e));
+      onError(errorMessage(e));
     } finally { setBusy(false); }
   }
   return (
-    <button type="button" disabled={busy || inProgress} onClick={start} className="min-h-11 flex-1 rounded-2xl bg-surface p-4 text-left disabled:opacity-60">
+    <button type="button" disabled={busy || inProgress || !lineupComplete} onClick={start} className="min-h-11 flex-1 rounded-2xl bg-surface p-4 text-left disabled:opacity-60">
       <b>Botduell mot Peppe</b>
-      <span className="block text-xs text-secondary">{inProgress ? "Du har redan en pågående Botduell" : `${BOT_INSATS} 💎 · vinn 12`}</span>
+      <span className="block text-xs text-secondary">{!lineupComplete ? NEED_LINEUP : inProgress ? "Du har redan en pågående Botduell" : `${BOT_INSATS} 💎 · vinn 12`}</span>
     </button>
   );
 }
@@ -110,8 +111,8 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
   const lineupComplete = lineup?.complete ?? true;
 
   const load = useCallback(() => {
-    fetchDuellOverview().then(setOverview).catch((e) => setError(message(e, "Kunde inte ladda Duell.")));
-    fetchOpenUtmaningar("date").then(setOpen).catch((e) => setError(message(e, "Kunde inte ladda listan.")));
+    fetchDuellOverview().then(setOverview).catch((e) => setError(errorMessage(e, "Kunde inte ladda Duell.")));
+    fetchOpenUtmaningar("date").then(setOpen).catch((e) => setError(errorMessage(e, "Kunde inte ladda listan.")));
   }, []);
   useEffect(() => {
     if (!currentUser) return;
@@ -122,7 +123,7 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
   /** Run an action, show its error, and always refresh the hub. */
   async function run(action: () => Promise<unknown>, after?: () => void) {
     setBusy(true); setError(null);
-    try { await action(); after?.(); } catch (e) { setError(message(e)); }
+    try { await action(); after?.(); } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); load(); }
   }
   const answer = (id: string, verb: "accept" | "decline" | "cancel") =>
@@ -159,15 +160,15 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
         </p>
       )}
 
-      <button type="button" onClick={() => setPanel("create")} className="relative min-h-11 overflow-hidden rounded-3xl p-5 text-left" style={{ background: "linear-gradient(120deg,#ff7a59,#c2412a)" }}>
+      <button type="button" disabled={!lineupComplete} onClick={() => setPanel("create")} className="relative disabled:opacity-60 min-h-11 overflow-hidden rounded-3xl p-5 text-left" style={{ background: "linear-gradient(120deg,#ff7a59,#c2412a)" }}>
         <span className="text-xs font-bold text-on-accent/80">NY UTMANING · FRÅN 5 💎</span>
         <span className="block font-display text-3xl font-extrabold text-on-accent">Skapa duell</span>
-        <span className="mt-1 block text-xs text-on-accent/80">Utmana en spelare eller öppna för alla</span>
+        <span className="mt-1 block text-xs text-on-accent/80">{lineupComplete ? "Utmana en spelare eller öppna för alla" : NEED_LINEUP}</span>
         <span aria-hidden className="absolute -right-3 -top-3 text-[90px] opacity-20">⚔</span>
       </button>
 
       <div className="flex gap-3">
-        <BotduellButton inProgress={Boolean(overview?.inProgress.some((d) => d.bot))} onError={(m) => { setError(m); load(); }} />
+        <BotduellButton lineupComplete={lineupComplete} inProgress={Boolean(overview?.inProgress.some((d) => d.bot))} onError={(m) => { setError(m); load(); }} />
         <button type="button" onClick={() => setPanel("lineup")} className="min-h-11 flex-1 rounded-2xl bg-surface p-4">
           <span className="flex justify-center -space-x-2">
             {[0, 1, 2, 3, 4].map((i) => {
@@ -193,8 +194,8 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
           <h2 className="px-1 text-[11px] font-extrabold tracking-widest text-accent">UTMANINGAR</h2>
           {overview && overview.incoming.length + overview.sent.length === 0 && <p className="px-1 text-xs text-secondary">Inga just nu.</p>}
           {overview?.incoming.map((d) => (
-            <UtmaningCard key={d.id} title={other(d)} sub={`utmanar dig · ${hoursLeft(d.createdAt)} h`} insats={d.insats}>
-              <button disabled={busy} onClick={() => answer(d.id, "accept")} className="min-h-9 flex-1 rounded-lg bg-accent py-1.5 text-xs font-bold text-on-accent disabled:opacity-50">Ja</button>
+            <UtmaningCard key={d.id} title={other(d)} sub={`utmanar dig · ${hoursLeft(d.createdAt)} h`} insats={d.insats} hint={lineupComplete ? undefined : NEED_LINEUP}>
+              <button disabled={busy || !lineupComplete} onClick={() => answer(d.id, "accept")} className="min-h-9 flex-1 rounded-lg bg-accent py-1.5 text-xs font-bold text-on-accent disabled:opacity-50">Ja</button>
               <button disabled={busy} onClick={() => answer(d.id, "decline")} className={quietBtn}>Nej</button>
             </UtmaningCard>
           ))}
@@ -231,8 +232,8 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
           )}
           {open && feed.length === 0 && <p className="px-1 text-xs text-secondary">Inga just nu.</p>}
           {feed.slice(0, SHOWN).map((o) => (
-            <UtmaningCard key={o.id} title={o.creator.username} sub={`${hoursLeft(o.createdAt)} h kvar`} insats={o.insats}>
-              <button disabled={busy} onClick={() => take(o.id)} className={takeBtn}>Ta den</button>
+            <UtmaningCard key={o.id} title={o.creator.username} sub={`${hoursLeft(o.createdAt)} h kvar`} insats={o.insats} hint={lineupComplete ? undefined : NEED_LINEUP}>
+              <button disabled={busy || !lineupComplete} onClick={() => take(o.id)} className={takeBtn}>Ta den</button>
             </UtmaningCard>
           ))}
           {feed.length > SHOWN && <button type="button" onClick={() => setPanel("all")} className="min-h-9 rounded-xl bg-background/60 py-2 text-xs font-bold text-diamonds">Visa alla {feed.length} →</button>}
@@ -274,7 +275,7 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
           {feed.map((o) => (
             <div key={o.id} className="flex items-center justify-between gap-2 rounded-2xl bg-surface p-3">
               <span><b>{o.creator.username}</b><br /><span className="text-xs text-secondary">{o.creator.record.won}V {o.creator.record.drawn}O {o.creator.record.lost}F · {hoursLeft(o.createdAt)} h kvar</span></span>
-              <button disabled={busy} onClick={() => take(o.id)} className="min-h-11 rounded-xl bg-diamonds px-4 font-bold text-black disabled:opacity-50">Ta · {o.insats} 💎</button>
+              <button disabled={busy || !lineupComplete} onClick={() => take(o.id)} className="min-h-11 rounded-xl bg-diamonds px-4 font-bold text-black disabled:opacity-50">{lineupComplete ? `Ta · ${o.insats} 💎` : NEED_LINEUP}</button>
             </div>
           ))}
         </div>

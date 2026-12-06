@@ -29,7 +29,7 @@ const SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: "Tid",
-    body: "Du har 24 timmar på dig att spela varje runda. Hinner du inte förlorar du Duellen.",
+    body: "Du har 24 timmar på dig att spela varje runda. Hinner du inte förlorar du Duellen, men missar ni båda tiden blir det oavgjort och ni får tillbaka er Insats.",
   },
   {
     title: "Botduell mot Peppe",
