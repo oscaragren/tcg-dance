@@ -208,7 +208,7 @@ test("when both have played both Spelkort are revealed, the higher takes the PoÃ
   await play(alice, id, 5);
   await play(bob, id, 2);
   const v = (await view(alice, id)).body;
-  assert.deepEqual(v.rounds, [{ round: 1, poangkort: 1, you: 5, opponent: 2, winner: "you" }]);
+  assert.deepEqual(v.rounds, [{ round: 1, poangkort: 1, you: 5, opponent: 2, youCard: null, opponentCard: null, winner: "you" }]);
   assert.deepEqual(v.score, { you: 1, opponent: 0 });
   assert.equal(v.round, 2);
   assert.equal(v.poangkort, 2);
@@ -216,7 +216,7 @@ test("when both have played both Spelkort are revealed, the higher takes the PoÃ
   assert.equal(v.opponentPlayed, false);
   assert.equal(v.opponentHand.find((c) => c.rank === 2).used, true);
   const b = (await view(bob, id)).body;
-  assert.deepEqual(b.rounds, [{ round: 1, poangkort: 1, you: 2, opponent: 5, winner: "opponent" }]);
+  assert.deepEqual(b.rounds, [{ round: 1, poangkort: 1, you: 2, opponent: 5, youCard: null, opponentCard: null, winner: "opponent" }]);
   assert.deepEqual(b.score, { you: 0, opponent: 1 });
 });
 

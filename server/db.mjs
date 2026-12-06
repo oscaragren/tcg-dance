@@ -261,6 +261,14 @@ db.exec(`
   END;
 `);
 
+// Cards shown by played Spelkort (snapshot per round and side; NULL = none stored, e.g. rounds
+// from before Cards in Duells) and Peppe's five Cards (JSON list by Spelkort) for a Botduell.
+for (const [table, column] of [["duell_rounds", "challenger_card"], ["duell_rounds", "opponent_card"], ["duells", "bot_lineup"]]) {
+  if (db.prepare(`SELECT COUNT(*) as n FROM pragma_table_info('${table}') WHERE name = ?`).get(column).n === 0) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+  }
+}
+
 if (db.prepare("SELECT COUNT(*) as n FROM pragma_table_info('duells') WHERE name = 'is_bot'").get().n === 0) {
   db.exec("ALTER TABLE duells ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0");
 }
