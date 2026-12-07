@@ -1599,9 +1599,11 @@ function tallyIds(ids) {
 // is how many Copies the recipient holds now: 0 shows "Ny!", more shows "Har
 // redan (×N)". On the requested side a Copy the receiver has not made
 // Available for Trade is flagged `notForTrade` ("Inte till byte"); asking for
-// it is still allowed.
+// it is still allowed. There `giverOwned` is how many Copies the giver holds
+// now, and `isDuplicate` is true while giving this one still leaves them one.
 function describeCopies(cardIds, recipientId, giverId = null) {
   const recipientOwned = ownedCountMap(recipientId);
+  const giverOwned = giverId ? ownedCountMap(giverId) : null;
   const giverAvailable = giverId
     ? new Map(availableForTrade(giverId).map((a) => [a.cardId, a.quantity]))
     : null;
@@ -1613,6 +1615,8 @@ function describeCopies(cardIds, recipientId, giverId = null) {
       const nth = (seen.get(cardId) ?? 0) + 1;
       seen.set(cardId, nth);
       copy.notForTrade = nth > (giverAvailable.get(cardId) ?? 0);
+      copy.giverOwned = giverOwned.get(cardId) ?? 0;
+      copy.isDuplicate = nth < copy.giverOwned;
     }
     return copy;
   });

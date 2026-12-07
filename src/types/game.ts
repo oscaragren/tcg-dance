@@ -266,6 +266,10 @@ export type TradeCopy = {
   isNew: boolean;
   /** Requested side only: the receiver has not made this Copy Available for Trade ("Inte till byte"). */
   notForTrade?: boolean;
+  /** Requested side only: Copies the receiver of the Trade holds of this Card. */
+  giverOwned?: number;
+  /** Requested side only: giving this Copy still leaves the receiver of the Trade at least one. */
+  isDuplicate?: boolean;
 };
 
 export type Trade = {

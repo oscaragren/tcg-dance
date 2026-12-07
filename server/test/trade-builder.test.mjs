@@ -41,6 +41,18 @@ test("asking for a Copy that is not Available for Trade is allowed and flagged I
   assert.ok(trade.offeredCopies.every((c) => c.notForTrade === undefined));
 });
 
+test("a requested Copy is marked as a Duplicate only while the receiver would keep one", async () => {
+  t = await startTestApp();
+  const alice = await t.registerPlayer();
+  const bob = await t.registerPlayer();
+  give(alice, "c1", 1);
+  give(bob, "c2", 2); give(bob, "r1", 1);
+  await propose(alice, bob, { offeredCardIds: ["c1"], requestedCardIds: ["c2", "c2", "r1"] });
+  const [trade] = await trades(bob);
+  assert.deepEqual(trade.requestedCopies.map((c) => [c.giverOwned, c.isDuplicate]), [[2, true], [2, false], [1, false]]);
+  assert.ok(trade.offeredCopies.every((c) => c.isDuplicate === undefined));
+});
+
 test("Rarity totals per side", async () => {
   t = await startTestApp();
   const alice = await t.registerPlayer();

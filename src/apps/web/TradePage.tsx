@@ -218,6 +218,7 @@ function TradeCard({ trade, myId, actionLoading, onAccept, onReject, onCancel, o
           diamonds={isIncoming ? trade.requestedDiamonds : trade.offeredDiamonds}
           label="Du ger"
           showStatus={false}
+          showDuplicates={isIncoming && trade.status === "pending"}
         />
       </div>
 
@@ -242,13 +243,15 @@ function TradeCard({ trade, myId, actionLoading, onAccept, onReject, onCancel, o
   );
 }
 
-function TradeSide({ copies, rarity, diamonds, label, showStatus = true }: {
+function TradeSide({ copies, rarity, diamonds, label, showStatus = true, showDuplicates = false }: {
   copies: TradeCopy[];
   rarity: RarityTotals;
   diamonds: number;
   label: string;
   /** Ny! / Har redan describe what lands with you, so only the receiving side shows them. */
   showStatus?: boolean;
+  /** Marks the Duplicates you would give away, while you can still decide. */
+  showDuplicates?: boolean;
 }) {
   return (
     <div>
@@ -276,6 +279,9 @@ function TradeSide({ copies, rarity, diamonds, label, showStatus = true }: {
                       <span className={`mt-0.5 block text-center text-[10px] font-medium ${copy.isNew ? "text-success" : "text-secondary"}`}>
                         {copyStatusLabel(copy.recipientOwned)}
                       </span>
+                    )}
+                    {showDuplicates && copy.isDuplicate && (
+                      <span className="mt-0.5 block text-center text-[10px] font-medium text-success">Dubblett (×{copy.giverOwned})</span>
                     )}
                     {copy.notForTrade && <span className="block text-center text-[10px] font-medium text-danger">Inte till byte</span>}
                   </div>
