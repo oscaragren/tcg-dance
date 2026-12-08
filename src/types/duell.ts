@@ -87,7 +87,16 @@ export type DuellView = {
 };
 
 export type DuelliganRow = { username: string; rank: number | null; net: number; duells: number };
+/** What the placements `from`–`to` win when the week ends. */
+export type DuelliganPlacePrize = {
+  from: number;
+  to: number;
+  diamonds: number;
+  chestType: "bronze" | "silver" | "gold" | null;
+  packs: number;
+};
 export type Duelligan = {
+  prizes: DuelliganPlacePrize[];
   top: (DuelliganRow & { rank: number })[];
   you: DuelliganRow & { qualified: boolean };
   weekEndsAt: string;
