@@ -145,7 +145,7 @@ export function AdminDiamondFlowPanel() {
         * Diamanter som flyttats mellan spelare i byten respektive Duellvinster (förlorarens Insats till vinnaren). De skapas eller förstörs inte och räknas därför inte som intjänade eller spenderade.
       </p>
       <p className="text-xs text-secondary">
-        *** Botduell: utbetalda Diamanter (vinster) minus Diamanter som botten behöll (förluster). Visar om 12 💎-utbetalningen behöver justeras.
+        *** Botduell: utbetalda Diamanter (vinster) minus Diamanter som botten behöll (förluster). Visar om 15 💎-utbetalningen behöver justeras.
       </p>
       <p className="text-xs text-secondary">
         ** Reserverade diamanter: lämnat en spelares saldo för ett byte respektive en Duell eller utmaning (egna kolumner) och kommit tillbaka. Räknas inte som intjänade eller spenderade.

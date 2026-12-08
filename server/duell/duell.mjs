@@ -344,7 +344,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
       .run(new Date(atMs).toISOString(), winner, id);
     if (winner === "draw") { reservations.release(DUELL_SOURCE, id); return; }
     if (row.is_bot) {
-      // Not zero-sum: the bar pays 2 on top of a won Insats, or keeps a lost one.
+      // Not zero-sum: the bar pays 5 on top of a won Insats, or keeps a lost one.
       if (winner === "challenger") {
         reservations.release(DUELL_SOURCE, id);
         reservations.credit(row.challenger_user_id, BOT_WIN_PAYOUT - row.insats, "botduell_created", `${DUELL_SOURCE}:${id}`);
@@ -393,19 +393,15 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
 
   /**
    * One side's five Spelkort: used ones show the Card stored when they were played, unused ones the
-   * current Lineup (`lineupCards`, all null when it must stay hidden). An empty slot has no card.
+   * current Lineup (`lineupCards`, all null for the opponent). An empty slot has no card.
    */
   const handFor = (rounds, side, visibleRounds, lineupCards) => SPELKORT.map((s) => {
     const played = visibleRounds(rounds).find((r) => r[`${side}_spelkort`] === s.rank);
     return { ...s, used: !!played, card: showCard(played ? played[`${side}_card`] : lineupCards[s.rank - 1]) };
   });
 
+  /** The opponent's unplayed Spelkort show their number only: a Card appears once it has been played. */
   const NO_CARDS = Array(5).fill(null);
-  /** The opponent's Lineup, only once the Duell has started (never on an Utmaning). */
-  const opponentLineup = (row, otherId) => {
-    if (row.status === "pending") return NO_CARDS;
-    return row.is_bot ? JSON.parse(row.bot_lineup ?? "[]").concat(NO_CARDS).slice(0, 5) : lineup.cards(otherId);
-  };
 
   /** One Duell as the given participant may see it: the opponent's current Spelkort is never included. */
   function view(userId, id) {
@@ -428,7 +424,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
       youPlayed: current ? current[`${me}_spelkort`] !== null : false,
       opponentPlayed: current ? current[`${them}_spelkort`] !== null : false,
       yourHand: handFor(rounds, me, (rs) => rs, lineup.cards(userId)),
-      opponentHand: handFor(rounds, them, (rs) => rs.filter(isResolved), opponentLineup(row, otherId)),
+      opponentHand: handFor(rounds, them, (rs) => rs.filter(isResolved), NO_CARDS),
       score: { you: total[me], opponent: total[them] },
       rounds: resolved.map((r) => {
         const w = roundWinner(r.challenger_spelkort, r.opponent_spelkort);

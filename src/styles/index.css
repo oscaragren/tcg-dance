@@ -89,3 +89,14 @@
   .lucka-today { animation: none; box-shadow: 0 0 0 2px var(--color-jul-gold); }
   .jul-pop { animation: none; }
 }
+
+/* Duell stage: a Spelkort lands, a Poängkort flips in, the points rise, the cards leave. */
+@keyframes duell-pop { 0% { transform: scale(.5); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes duell-flip { 0% { transform: perspective(400px) rotateY(90deg) scale(1.6); opacity: 0; } 100% { transform: perspective(400px) rotateY(0) scale(1); opacity: 1; } }
+@keyframes duell-float { 0% { transform: translateY(18px) scale(.6); opacity: 0; } 25% { transform: translateY(0) scale(1.2); opacity: 1; } 100% { transform: translateY(-22px) scale(1); opacity: 1; } }
+@keyframes duell-leave { to { transform: translateY(20px) scale(.6); opacity: 0; } }
+.duell-pop { animation: duell-pop .4s ease-out both; }
+.duell-flip { animation: duell-flip .6s ease-out both; }
+.duell-float { animation: duell-float 1.6s ease-out both; }
+.duell-leave { animation: duell-leave .45s ease-in both; }
+@media (prefers-reduced-motion: reduce) { .duell-pop, .duell-flip, .duell-float, .duell-leave { animation: none; } }

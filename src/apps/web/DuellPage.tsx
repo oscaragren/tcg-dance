@@ -80,7 +80,7 @@ function BotduellButton({ inProgress, lineupComplete, onError }: { inProgress: b
   return (
     <button type="button" disabled={busy || inProgress || !lineupComplete} onClick={start} className="min-h-11 flex-1 rounded-2xl bg-surface p-4 text-left disabled:opacity-60">
       <b>Botduell mot Peppe</b>
-      <span className="block text-xs text-secondary">{!lineupComplete ? NEED_LINEUP : inProgress ? "Du har redan en pågående Botduell" : `${BOT_INSATS} 💎 · vinn 12`}</span>
+      <span className="block text-xs text-secondary">{!lineupComplete ? NEED_LINEUP : inProgress ? "Du har redan en pågående Botduell" : `${BOT_INSATS} 💎 · vinn 15`}</span>
     </button>
   );
 }
@@ -106,6 +106,7 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<"create" | "lineup" | "all" | null>(null);
   const [showMine, setShowMine] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "datum", dir: -1 });
   const [busy, setBusy] = useState(false);
   const lineupComplete = lineup?.complete ?? true;
@@ -246,8 +247,13 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
       </Link>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-xs font-bold tracking-widest text-secondary">HISTORIK (30 DAGAR)</h2>
-        {overview && overview.history.length > 0 ? (
+        <h2>
+          <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory} className="flex min-h-11 w-full items-center justify-between text-xs font-bold tracking-widest text-secondary">
+            <span>HISTORIK (30 DAGAR){overview ? ` · ${overview.history.length}` : ""}</span>
+            <span aria-hidden>{showHistory ? "▴" : "▾"}</span>
+          </button>
+        </h2>
+        {showHistory && (overview && overview.history.length > 0 ? (
           <ul className="divide-y overflow-hidden rounded-xl border bg-surface">
             {overview.history.map((h) => (
               <li key={h.id} className="flex items-center justify-between gap-2 px-4 py-3">
@@ -260,7 +266,7 @@ export function DuellPage({ currentUser }: { currentUser: AuthUser | null }) {
               </li>
             ))}
           </ul>
-        ) : <Empty>Inga avslutade Duell de senaste 30 dagarna.</Empty>}
+        ) : <Empty>Inga avslutade Duell de senaste 30 dagarna.</Empty>)}
       </section>
 
       <Panel open={panel === "create"} close={() => setPanel(null)} title="Skapa duell">

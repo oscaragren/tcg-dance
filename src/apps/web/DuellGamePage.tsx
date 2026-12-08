@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CardThumb } from "../../components/web/CardThumb";
 import type { AuthUser } from "../../types/auth";
@@ -8,9 +8,49 @@ import { cardById, errorMessage } from "../../utils/duellHelpers";
 
 const POLL_MS = 15_000;
 
+/** A resolved round plays out in three steps before the next Poängkort is shown. */
+const REVEAL_STEPS = [["show", 900], ["award", 1800], ["clear", 450]] as const;
+type RevealPhase = (typeof REVEAL_STEPS)[number][0];
+
+/**
+ * The latest round not yet shown to this player, and the step its animation is at. What has been
+ * seen is remembered, so a round the opponent finished while you were away still plays out.
+ */
+function useReveal(id: string, resolved: number | null) {
+  const key = `duell-seen:${id}`;
+  const [seen, setSeen] = useState(() => Number(localStorage.getItem(key) ?? 0));
+  const [phase, setPhase] = useState<RevealPhase>("show");
+  const pending = resolved !== null && resolved > seen;
+
+  useEffect(() => {
+    if (!pending) return;
+    let at = 0;
+    const timers = REVEAL_STEPS.map(([step, ms]) => {
+      const timer = setTimeout(() => setPhase(step), at);
+      at += ms;
+      return timer;
+    });
+    timers.push(setTimeout(() => {
+      localStorage.setItem(key, String(resolved));
+      setSeen(resolved);
+      setPhase("show");
+    }, at));
+    return () => timers.forEach(clearTimeout);
+  }, [key, pending, resolved]);
+
+  return pending ? phase : null;
+}
+
+/** The face-down Spelkort of an opponent who has locked in. */
+const FaceDown = () => (
+  <span className="duell-pop flex aspect-[4/5] w-full items-center justify-center rounded-[10px] border-2 border-accent bg-raised font-display text-3xl font-bold text-accent" aria-label="Motståndaren har valt">?</span>
+);
+
+const EmptySpot = () => <span className="block aspect-[4/5] w-full rounded-[10px] border-2 border-dashed border-hairline-strong" />;
+
 /**
  * A Spelkort template: a vertical strength gauge down the left edge, the Card as a skin and a number plate under it.
- * An empty slot, a hidden Card or a Card that left shows a plain "?"-less numbered face.
+ * An empty slot, a hidden Card or a Card that left shows a plain numbered face.
  */
 function Plate({ rank, card, width, used, active, onClick, label }: {
   rank: number; card: { id: string } | null; width: number; used?: boolean; active?: boolean; onClick?: () => void; label: string;
@@ -54,6 +94,10 @@ function timeLeft(iso: string, now: number) {
 
 export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null }) {
   const { id = "" } = useParams();
+  return <DuellStage key={id} id={id} currentUser={currentUser} />;
+}
+
+function DuellStage({ id, currentUser }: { id: string; currentUser: AuthUser | null }) {
   const [view, setView] = useState<DuellView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -81,14 +125,31 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
     catch (e) { setError(errorMessage(e, "Kunde inte spela Spelkortet.")); load(); }
   }
 
+  const reveal = useReveal(id, view ? view.rounds.length : null);
+  // "Lås in" sits low on a phone, so bring the field back into view to watch the round play out.
+  const field = useRef<HTMLDivElement>(null);
+  const revealingNow = reveal !== null;
+  useEffect(() => {
+    if (revealingNow) field.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [revealingNow]);
+
   if (!currentUser) return null;
   if (!view) return <main className="mx-auto max-w-md px-4 py-6">{error ?? "Laddar..."}</main>;
 
   const active = view.status === "active";
-  const total = Math.max(1, view.score.you + view.score.opponent);
-  const last = view.rounds[view.rounds.length - 1];
+  const resolved = view.rounds.length;
+  const last = view.rounds[resolved - 1];
+  /** The round being played out right now, if any. */
+  const revealing = reveal ? last : undefined;
+  const awarded = reveal !== "show";
+  // Until the points are awarded, the track and the score bar must not give the winner away.
+  const pointsIn = (who: "you" | "opponent") => view.score[who] - (revealing && !awarded && revealing.winner === who ? revealing.poangkort : 0);
+  const score = { you: pointsIn("you"), opponent: pointsIn("opponent") };
+  const total = Math.max(1, score.you + score.opponent);
   const currentIdx = view.round !== null ? view.round - 1 : -1;
   const canPlay = active && !view.youPlayed;
+  // Your locked-in Spelkort is the used one that no resolved round has shown yet.
+  const locked = view.youPlayed ? view.yourHand.find((c) => c.used && !view.rounds.some((r) => r.you === c.rank)) : undefined;
   const confirm = async () => {
     if (selected === null) return;
     const rank = selected;
@@ -108,49 +169,26 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
 
       <ol className="flex items-center gap-1" aria-label="Poängkort">
         {[0, 1, 2, 3, 4].map((i) => {
-          const r = view.rounds[i];
-          const isNow = active && i === currentIdx;
-          const value = r ? String(r.poangkort) : isNow && view.poangkort !== null ? String(view.poangkort) : "?";
-          const who = r ? (r.winner === "you" ? "Du" : r.winner === "opponent" ? "Dem" : "Lika") : isNow ? "NU" : "·";
+          const r = i === resolved - 1 && revealing && !awarded ? undefined : view.rounds[i];
+          const isNow = revealing ? i === resolved - 1 && !awarded : active && i === currentIdx;
+          const value = view.rounds[i] ? String(view.rounds[i].poangkort) : !revealing && i === currentIdx && view.poangkort !== null ? String(view.poangkort) : "?";
+          const tone = !r ? "bg-surface" : r.winner === "you" ? "bg-success text-black" : r.winner === "opponent" ? "bg-danger text-black" : "bg-raised text-secondary";
+          const outcome = r ? (r.winner === "you" ? "du vann" : r.winner === "opponent" ? "motståndaren vann" : "lika") : isNow ? "spelas nu" : "inte spelad";
           return (
-            <li key={i} className={`flex flex-1 flex-col items-center rounded-xl py-2 ${isNow ? "bg-accent text-on-accent" : "bg-surface"}`}>
+            <li key={i} aria-label={`Runda ${i + 1}: ${value} poäng, ${outcome}`} className={`flex flex-1 flex-col items-center rounded-xl py-3 transition-colors duration-500 ${tone} ${isNow ? "ring-2 ring-accent" : ""}`}>
               <b className="font-display text-xl">{value}</b>
-              <span className="text-[10px]">{who}</span>
             </li>
           );
         })}
       </ol>
 
-      <div aria-label={`Poäng ${view.score.you} mot ${view.score.opponent}`}>
-        <div className="mb-1 flex justify-between text-xs"><b>Du {view.score.you}</b><b>{view.opponent.username} {view.score.opponent}</b></div>
+      <div aria-label={`Poäng ${score.you} mot ${score.opponent}`}>
+        <div className="mb-1 flex justify-between text-xs"><b>Du {score.you}</b><b>{view.opponent.username} {score.opponent}</b></div>
         <div className="flex h-3 overflow-hidden rounded-full bg-black/50">
-          <div className="bg-success transition-all duration-500" style={{ width: `${(view.score.you / total) * 100}%` }} />
-          <div className="bg-danger transition-all duration-500" style={{ width: `${(view.score.opponent / total) * 100}%` }} />
+          <div className="bg-success transition-all duration-500" style={{ width: `${(score.you / total) * 100}%` }} />
+          <div className="bg-danger transition-all duration-500" style={{ width: `${(score.opponent / total) * 100}%` }} />
         </div>
       </div>
-
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-3xl bg-surface p-4">
-        <div className="mx-auto w-24">
-          {last
-            ? <Plate rank={last.you} card={last.youCard} width={96} label={`Din senaste: Spelkort ${last.you}`} />
-            : <span className="block aspect-[4/5] rounded-[10px] border-2 border-dashed border-hairline-strong" />}
-        </div>
-        <div className="text-center">
-          <div className="font-display text-4xl font-extrabold text-accent" aria-label={view.poangkort !== null ? `Poängkort ${view.poangkort}` : undefined}>
-            {active && view.poangkort !== null ? view.poangkort : view.result ? "SLUT" : "–"}
-          </div>
-          <div className="text-[10px] text-secondary">{active ? "poäng" : ""}</div>
-        </div>
-        <div className="mx-auto w-24">
-          {last
-            ? <Plate rank={last.opponent} card={last.opponentCard} width={96} label={`Motståndarens senaste: Spelkort ${last.opponent}`} />
-            : <span className="block aspect-[4/5] rounded-[10px] border-2 border-dashed border-hairline-strong" />}
-        </div>
-      </div>
-      <p className="text-center text-xs text-secondary">
-        {last ? `Förra rundan: ${last.you} mot ${last.opponent}` : "Inga rundor spelade än"}
-        {active && view.deadline && <> · <span aria-label="Tid kvar">{timeLeft(view.deadline, now)}</span></>}
-      </p>
 
       {view.status === "cancelled_by_admin" && (
         <div className="rounded-xl border bg-surface p-4 text-center" role="status">
@@ -158,7 +196,7 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
           <p className="text-secondary">Båda insatserna är tillbaka.</p>
         </div>
       )}
-      {view.result && (
+      {view.result && !revealing && (
         <div className="rounded-xl border bg-surface p-4 text-center" role="status">
           <p className="font-display text-lg font-bold">
             {view.result.outcome === "won" ? "Du vann!" : view.result.outcome === "lost" ? "Du förlorade." : "Oavgjort."}
@@ -177,6 +215,63 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
           ))}
         </div>
       </section>
+      <div ref={field} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-3xl bg-surface p-4">
+        {(["you", "middle", "opponent"] as const).map((side) => {
+          if (side === "middle") {
+            const value = revealing ? revealing.poangkort : active ? view.poangkort : null;
+            return (
+              <div key={side} className="min-w-14 text-center" aria-live="polite">
+                {/* Keyed by round, so each new Poängkort flips in. */}
+                <div key={revealing ? revealing.round : view.round ?? "end"} className="duell-flip font-display text-4xl font-extrabold text-accent" aria-label={value !== null ? `Poängkort ${value}` : undefined}>
+                  {value ?? (view.result ? "SLUT" : "–")}
+                </div>
+                <div className="text-[10px] text-secondary">
+                  {revealing && awarded ? (revealing.winner === null ? "Lika!" : "poäng") : value !== null ? "poäng" : ""}
+                </div>
+              </div>
+            );
+          }
+          const winner = revealing && awarded ? revealing.winner : undefined;
+          const won = winner === side;
+          const lost = !!winner && !won;
+          const glow = won ? (side === "you" ? "var(--color-success)" : "var(--color-danger)") : undefined;
+          return (
+            <div key={side} className="relative mx-auto w-24">
+              <div
+                className={`rounded-xl p-1 transition-all duration-500 ${reveal === "clear" ? "duell-leave" : ""}`}
+                style={{ transform: won ? "scale(1.12)" : lost ? "scale(.92)" : undefined, opacity: lost ? 0.4 : 1, boxShadow: glow ? `0 0 0 3px ${glow}, 0 0 28px ${glow}` : undefined }}
+              >
+                {revealing ? (
+                  <span key={revealing.round} className="duell-pop block">
+                    <Plate
+                      rank={revealing[side]}
+                      card={side === "you" ? revealing.youCard : revealing.opponentCard}
+                      width={88}
+                      label={`${side === "you" ? "Ditt" : "Motståndarens"} Spelkort ${revealing[side]}`}
+                    />
+                  </span>
+                ) : side === "you" && locked ? (
+                  <Plate rank={locked.rank} card={locked.card} width={88} label={`Ditt Spelkort ${locked.rank}`} />
+                ) : side === "opponent" && active && view.opponentPlayed ? (
+                  <FaceDown />
+                ) : (
+                  <EmptySpot />
+                )}
+              </div>
+              {won && reveal === "award" && revealing && (
+                <span className="duell-float pointer-events-none absolute inset-x-0 -top-3 text-center font-display text-3xl font-extrabold" style={{ color: glow, textShadow: "0 2px 8px #000" }}>
+                  +{revealing.poangkort}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-center text-xs text-secondary">
+        {revealing ? "\u00a0" : last ? `Förra rundan: ${last.you} mot ${last.opponent}` : "Inga rundor spelade än"}
+        {!revealing && active && view.deadline && <> · <span aria-label="Tid kvar">{timeLeft(view.deadline, now)}</span></>}
+      </p>
+
       <section>
         <h2 className="mb-2 text-xs font-bold tracking-widest text-secondary">DIN LINEUP</h2>
         <div className="flex justify-between">
@@ -188,7 +283,7 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
               width={56}
               used={c.used}
               active={selected === c.rank}
-              onClick={canPlay && !c.used ? () => setSelected(selected === c.rank ? null : c.rank) : undefined}
+              onClick={canPlay && !revealing && !c.used ? () => setSelected(selected === c.rank ? null : c.rank) : undefined}
               label={`Dina Spelkort ${c.rank}${c.used ? " (spelat)" : ""}`}
             />
           ))}
@@ -196,9 +291,9 @@ export function DuellGamePage({ currentUser }: { currentUser: AuthUser | null })
       </section>
       {active && (
         <>
-          <p className="text-center text-sm text-secondary">{status}</p>
+          <p className="text-center text-sm text-secondary">{revealing ? "\u00a0" : status}</p>
           {canPlay && (
-            <button type="button" disabled={selected === null} onClick={confirm} className="rounded-2xl bg-accent py-3 text-lg font-bold text-on-accent disabled:opacity-40">
+            <button type="button" disabled={selected === null || !!revealing} onClick={confirm} className="rounded-2xl bg-accent py-3 text-lg font-bold text-on-accent disabled:opacity-40">
               {selected !== null ? `Lås in Spelkort ${selected}` : "Välj Spelkort"}
             </button>
           )}

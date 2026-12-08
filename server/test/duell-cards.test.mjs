@@ -66,7 +66,7 @@ test("an unplayed Spelkort whose slot is empty has no Card, and the Duell carrie
   assert.equal(after.rounds[0].you, 1);
 });
 
-test("the opponent's Lineup is hidden before the Duell starts and shown with numbers after, the pick stays secret", async () => {
+test("the opponent shows numbers only: a Card appears once its Spelkort is played, and the pick stays secret", async () => {
   const id = await challenge();
   assert.equal((await req("POST", "/api/duell/open", alice, { insats: 5 })).status, 201);
   assert.deepEqual(cardIds((await view(bob, id)).opponentHand), [null, null, null, null, null]);
@@ -78,16 +78,17 @@ test("the opponent's Lineup is hidden before the Duell starts and shown with num
   assert.equal((await accept(id)).status, 200);
   const v = await view(bob, id);
   assert.deepEqual(v.opponentHand.map((h) => h.rank), [1, 2, 3, 4, 5]);
-  assert.deepEqual(cardIds(v.opponentHand), ["a2", "a3", "a4", "a5", "a6"]);
+  assert.deepEqual(cardIds(v.opponentHand), [null, null, null, null, null]);
   await play(alice, id, 5); // bob must not learn which Spelkort
   const secret = await view(bob, id);
   assert.equal(secret.opponentPlayed, true);
-  assert.ok(secret.opponentHand.every((h) => !h.used));
+  assert.ok(secret.opponentHand.every((h) => !h.used && h.card === null));
   assert.equal(secret.rounds.length, 0);
   await play(bob, id, 1);
   const shown = await view(bob, id);
   assert.equal(shown.opponentHand[4].used, true);
   assert.equal(shown.rounds[0].opponentCard.id, "a6");
+  assert.deepEqual(cardIds(shown.opponentHand), [null, null, null, null, "a6"]);
 });
 
 test("Peppe has five different Cards from the pool in a Botduell, and the rules are unchanged", async () => {
@@ -95,14 +96,13 @@ test("Peppe has five different Cards from the pool in a Botduell, and the rules 
   await setup(seededRandom([...PEPPE_DRAWS, ...SHUFFLE_IN_ORDER, 0, 0, 0, 0, 0]));
   const { body } = await req("POST", "/api/duell/botduell", alice);
   const v = await view(alice, body.duellId);
-  const ids = cardIds(v.opponentHand);
+  assert.deepEqual(cardIds(v.opponentHand), [null, null, null, null, null]);
+  assert.equal(v.opponent.username, "Peppe");
+  for (const spelkort of [5, 4, 3, 2, 1]) assert.equal((await play(alice, body.duellId, spelkort)).status, 200);
+  const after = await view(alice, body.duellId);
+  const ids = cardIds(after.opponentHand); // all five played, so all five show
   assert.equal(new Set(ids).size, 5);
   assert.ok(ids.every((c) => IDS.includes(c)));
-  assert.deepEqual(v.opponentHand.map((h) => h.used), [false, false, false, false, false]);
-  assert.deepEqual(cardIds((await view(alice, body.duellId)).opponentHand), ids); // fixed for the Duell
-  assert.equal(v.opponent.username, "Peppe");
-  assert.equal((await play(alice, body.duellId, 5)).status, 200);
-  const after = await view(alice, body.duellId);
   assert.equal(after.rounds[0].opponentCard.id, ids[0]); // the bot played its Spelkort 1
   assert.equal(after.rounds[0].winner, "you");
 });

@@ -15,7 +15,7 @@ export const MAX_OPEN_CHALLENGES = 5;
 
 /** Botduell: fixed Insats, a win pays back this much, and the bot's placeholder name. */
 export const BOT_INSATS = 10;
-export const BOT_WIN_PAYOUT = 12;
+export const BOT_WIN_PAYOUT = 15;
 export const BOT_NAME = "Peppe";
 
 /** The bot's Spelkort for a round: uniformly at random among those it has not used (`used` is a list of ranks). */

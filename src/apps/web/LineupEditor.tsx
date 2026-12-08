@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CardPlaceholder } from "../../components/web/CardPlaceholder";
+import { CardThumb } from "../../components/web/CardThumb";
 import { fetchLineup, setLineupSlot, type Lineup } from "../../utils/duellApi";
 import { fetchGameState } from "../../utils/gameApi";
 import { cardById, errorMessage } from "../../utils/duellHelpers";
@@ -56,11 +56,9 @@ export function LineupEditor({ onChange }: { onChange?: (lineup: Lineup) => void
                 aria-pressed={slot === n}
                 className={`flex w-full flex-col items-center gap-1 rounded-lg border p-1 ${slot === n ? "border-primary ring-2 ring-primary" : "border-hairline-strong"}`}
               >
-                <span className="flex min-h-16 items-center">
-                  {card
-                    ? <CardPlaceholder rarity={card.rarity} size="small" name={card.name} designKey={card.designKey} showCaption={false} disableLightbox />
-                    : <span className="text-xs text-secondary">Tom</span>}
-                </span>
+                {card
+                  ? <CardThumb card={card} copies={1} showName={false} className="w-full" />
+                  : <span className="flex aspect-[4/5] w-full items-center justify-center rounded-[10px] border-2 border-dashed border-hairline-strong text-xs text-secondary">Tom</span>}
                 <span className="font-display text-sm font-bold">{n}</span>
               </button>
             </li>
@@ -75,9 +73,7 @@ export function LineupEditor({ onChange }: { onChange?: (lineup: Lineup) => void
           <ul className="grid max-h-72 grid-cols-4 gap-2 overflow-y-auto">
             {pickable.map((card) => (
               <li key={card.id}>
-                <button type="button" onClick={() => pick(card.id)} className="w-full rounded-lg border border-hairline-strong p-1">
-                  <CardPlaceholder rarity={card.rarity} size="small" name={card.name} designKey={card.designKey} showCaption={false} disableLightbox />
-                </button>
+                <CardThumb card={card} copies={1} onSelect={() => pick(card.id)} />
               </li>
             ))}
           </ul>

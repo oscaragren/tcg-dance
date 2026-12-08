@@ -91,7 +91,7 @@ One of the five slots of a player's Lineup, numbered 1 (weakest) to 5 (strongest
 _Avoid_: Card (a Card is always a collectible dance couple), a-e (the old letters)
 
 **Lineup**:
-The five different Cards a player has chosen, one for each Spelkort 1 to 5, kept on the Duell page and changeable at any time. It must be complete to create, accept or take an Utmaning or start a Botduell; a Card that leaves the Collection leaves an empty slot, which never stops a Duell already in progress. Every player starts with one made of their five most recently gained Cards. Opponents do not see it before the Duell starts, and a round that has been played keeps the Card that was shown when it was played. Peppe gets five random Cards from the Card pool for each Botduell.
+The five different Cards a player has chosen, one for each Spelkort 1 to 5, kept on the Duell page and changeable at any time. It must be complete to create, accept or take an Utmaning or start a Botduell; a Card that leaves the Collection leaves an empty slot, which never stops a Duell already in progress. Every player starts with one made of their five most recently gained Cards. An opponent never sees it as a whole: they see the numbers, and a Card only once its Spelkort has been played. A round that has been played keeps the Card that was shown when it was played. Peppe gets five random Cards from the Card pool for each Botduell.
 _Avoid_: Deck, hand
 
 **Poängkort**:
@@ -115,7 +115,7 @@ An Utmaning sent to one specific player, who accepts or declines it.
 _Avoid_: Riktad utmaning (in UI text)
 
 **Botduell**:
-A Duell against the bar's bot instead of another player, at a fixed Insats of 10 Diamonds. The bot has a Lineup like any player and picks its Spelkort at random and plays at once. A win pays back 12 Diamonds, a draw gives the Insats back, and a loss keeps it. Unlike a Duell between players it is not zero-sum, and it never counts towards Duelligan.
+A Duell against the bar's bot instead of another player, at a fixed Insats of 10 Diamonds. The bot has a Lineup like any player and picks its Spelkort at random and plays at once. A win pays back 15 Diamonds, a draw gives the Insats back, and a loss keeps it. Unlike a Duell between players it is not zero-sum, and it never counts towards Duelligan.
 _Avoid_: AI game, practice match
 
 **Duelligan**:

@@ -96,12 +96,12 @@ test("the bot picks uniformly among its unused Spelkort from the injected random
   assert.deepEqual(v.rounds.map((r) => r.opponent), [5, 4, 3, 2, 1]);
 });
 
-test("a win pays back 12 Diamonds", async () => {
+test("a win pays back 15 Diamonds", async () => {
   const id = await botStarted();
   await playAll(id, [2, 3, 4, 5, 1]); // bot a,b,c,d,e: player takes 1+2+3+4, loses 5
   const v = await view(alice, id);
-  assert.deepEqual(v.result, { outcome: "won", diamonds: 2 });
-  assert.deepEqual(await balance(alice), [502, 0]);
+  assert.deepEqual(v.result, { outcome: "won", diamonds: 5 });
+  assert.deepEqual(await balance(alice), [505, 0]);
 });
 
 test("a draw returns the 10 Diamonds", async () => {
@@ -130,10 +130,10 @@ test("Botduell Diamonds use their own game-event reasons, not player transfers",
   const events = (p) => t.db.prepare("SELECT type, diamonds FROM game_events WHERE user_id = ? AND type LIKE 'botduell%'").all(p.userId);
   const won = await botStarted();
   await playAll(won, [2, 3, 4, 5, 1]);
-  assert.deepEqual(events(alice), [{ type: "botduell_created", diamonds: 2 }]);
+  assert.deepEqual(events(alice), [{ type: "botduell_created", diamonds: 5 }]);
   const lost = await botStarted();
   await playAll(lost, [5, 4, 3, 2, 1]);
-  assert.deepEqual(events(alice), [{ type: "botduell_created", diamonds: 2 }, { type: "botduell_kept", diamonds: 10 }]);
+  assert.deepEqual(events(alice), [{ type: "botduell_created", diamonds: 5 }, { type: "botduell_kept", diamonds: 10 }]);
   assert.equal(t.db.prepare("SELECT COUNT(*) AS n FROM game_events WHERE type IN ('duell_diamonds', 'trade_diamonds')").get().n, 0);
 });
 
@@ -164,8 +164,8 @@ test("the admin Diamond flow shows Botduell wins as earned and losses as spent",
   const lost = await botStarted();
   await playAll(lost, [5, 4, 3, 2, 1]);
   const f = (await t.request("GET", "/api/admin/diamond-flow?days=7", { cookie: await t.adminCookie() })).body;
-  assert.equal(f.totals.sources.botduellPayouts, 2);
+  assert.equal(f.totals.sources.botduellPayouts, 5);
   assert.equal(f.totals.sinks.botduellKept, 10);
-  assert.equal(f.totals.earned, 2);
+  assert.equal(f.totals.earned, 5);
   assert.equal(f.totals.spent, 10);
 });

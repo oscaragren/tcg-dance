@@ -141,12 +141,12 @@ test("the Diamond flow shows Botduell payouts minus Diamonds kept as its own lin
     const id = (await api(a, "POST", "/api/duell/botduell")).body.duellId;
     for (const m of moves) await api(a, "POST", `/api/duell/${id}/play`, { spelkort: m });
   };
-  await botPlay([2, 3, 4, 5, 1]); // bot plays a..e: player wins, 2 created
+  await botPlay([2, 3, 4, 5, 1]); // bot plays a..e: player wins, 5 created
   await botPlay([5, 4, 3, 2, 1]); // player loses, 10 destroyed
   const f = (await adm("GET", "/api/admin/diamond-flow?days=7")).body;
   const day = f.days.find((d) => d.date === "2026-03-10");
-  assert.equal(day.botduellNet, -8);
-  assert.equal(f.totals.botduellNet, -8);
+  assert.equal(day.botduellNet, -5);
+  assert.equal(f.totals.botduellNet, -5);
 });
 
 test("an ended week that has not been paid out yet can still be excluded from, and un-excluded", async () => {

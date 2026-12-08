@@ -174,7 +174,7 @@ db.exec(`
   -- 'trade_diamonds' (Diamonds moved between players in an accepted Trade; neither earned nor spent),
   -- 'diamonds_held' / 'diamonds_released' (Diamonds put into or returned from a reservation; neither earned nor spent),
   -- 'duell_diamonds' (an Insats moving from the Duell's loser to its winner; neither earned nor spent),
-  -- 'botduell_created' (the 2 Diamonds a won Botduell pays on top of the Insats) and 'botduell_kept' (a lost Botduell's Insats, kept by the bar).
+  -- 'botduell_created' (the 5 Diamonds a won Botduell pays on top of the Insats) and 'botduell_kept' (a lost Botduell's Insats, kept by the bar).
   CREATE TABLE IF NOT EXISTS game_events (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id        TEXT NOT NULL REFERENCES users(id),
