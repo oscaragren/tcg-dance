@@ -10,6 +10,7 @@ import { buildAchievementDefinitions, computeAchievementProgress } from "./achie
 import { createReservations, InsufficientDiamonds, TRADE_SOURCE, DUELL_SOURCE } from "./reservations.mjs";
 import { createDuells, DuellError } from "./duell/duell.mjs";
 import { createDuelligan, AdminError } from "./duell/duelligan.mjs";
+import { createBotWatch } from "./duell/botwatch.mjs";
 import { registerDuellRoutes } from "./duell/routes.mjs";
 import { createLineup } from "./duell/lineup.mjs";
 import { createFavoriter, registerFavoriterRoutes } from "./favoriter.mjs";
@@ -4015,6 +4016,12 @@ const stmtAdminTrades = db.prepare(`
 app.get("/api/admin/duells", requireAdmin, (request, response) => {
   const kind = request.query.kind === "bot" || request.query.kind === "player" ? request.query.kind : undefined;
   response.json(duells.adminList(kind));
+});
+// Botduell pace and winnings per player, to spot farming by script.
+const botWatch = createBotWatch({ db, clock });
+app.get("/api/admin/botduells", requireAdmin, (request, response) => {
+  const days = [1, 7, 30].includes(Number(request.query.days)) ? Number(request.query.days) : 7;
+  response.json(botWatch.overview(days));
 });
 // Duelligan for admins: the full standings, the Par table, and leaving a player out of this week's prizes.
 app.get("/api/admin/duelligan", requireAdmin, (request, response) => {

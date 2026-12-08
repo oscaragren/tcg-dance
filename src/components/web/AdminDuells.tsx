@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "../shared/ui/button";
+import { AdminBotWatch } from "./AdminBotWatch";
 import {
   cancelAdminChallenge,
   cancelAdminDuell,
@@ -42,6 +43,7 @@ export function AdminDuells() {
   return (
     <div className="space-y-6 pt-2">
       {error && <p className="text-sm text-danger">{error}</p>}
+      <AdminBotWatch />
       {league && (
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Duelligan, veckan slutar {when(league.weekEndsAt)}</h3>

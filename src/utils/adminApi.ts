@@ -527,6 +527,25 @@ export async function fetchAdminDuells(kind?: "bot" | "player"): Promise<{ duell
   return adminRequest(`/api/admin/duells${kind ? `?kind=${kind}` : ""}`, { method: "GET" });
 }
 
+export type AdminBotFlag = "too_fast" | "steady" | "busy_hour" | "long_session";
+export type AdminBotPlayer = {
+  userId: string;
+  username: string;
+  duells: number;
+  net: number;
+  winRate: number;
+  matchRate: number;
+  medianMoveSeconds: number | null;
+  tooFastMoves: number;
+  busiestHour: number;
+  longestSessionMinutes: number;
+  flags: AdminBotFlag[];
+};
+
+export async function fetchAdminBotWatch(days: 1 | 7 | 30): Promise<{ days: number; players: AdminBotPlayer[] }> {
+  return adminRequest(`/api/admin/botduells?days=${days}`, { method: "GET" });
+}
+
 export type AdminDuelligan = {
   weekStart: string;
   weekEndsAt: string;
