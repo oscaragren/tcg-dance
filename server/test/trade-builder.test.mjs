@@ -74,8 +74,8 @@ test("Diamonds have no cap beyond what the sender holds, and an uneven Trade is 
   const diamonds = state.body.diamonds;
   assert.ok(diamonds > 0);
   // Everything I have for a Legendary: lopsided, still accepted as a proposal.
-  assert.equal((await propose(alice, bob, { offeredDiamonds: diamonds, requestedCardIds: ["l1"] })).status, 201);
-  // Diamonds on both sides, nothing else.
+  assert.equal((await propose(alice, bob, { offeredDiamonds: diamonds - 1, requestedCardIds: ["l1"] })).status, 201);
+  // Diamonds on both sides, nothing else (the first Trade holds all but 1).
   assert.equal((await propose(alice, bob, { offeredDiamonds: 1, requestedDiamonds: 5000 })).status, 201);
 });
 

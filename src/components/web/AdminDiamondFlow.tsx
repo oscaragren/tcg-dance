@@ -19,17 +19,21 @@ const SOURCES: { key: keyof AdminDiamondFlowDay["sources"]; label: string }[] = 
   { key: "comebackGifts", label: "Comeback" },
   { key: "julkalender", label: "Julkalender" },
   { key: "adminGrants", label: "Admin-gåvor" },
+  { key: "duelligan", label: "Duelligan-priser" },
+  { key: "botduellPayouts", label: "Botduell-vinster" },
 ];
 const SINKS: { key: keyof AdminDiamondFlowDay["sinks"]; label: string }[] = [
   { key: "packs", label: "Packs" },
   { key: "chests", label: "Kistor" },
   { key: "slots", label: "Platser" },
+  { key: "botduellKept", label: "Botduell-förluster" },
 ];
 
 const HISTORY_LABEL: Record<string, string> = {
   daily: "Daglig", streak_bonus: "Streak", weekly_goal: "Veckomål", achievement: "Achievement",
-  chest_open: "Kistutbetalning", event_gift: "Eventgåva", admin_grant: "Admin-gåva", starter_step: "Kom igång", comeback_gift: "Comeback",
+  chest_open: "Kistutbetalning", event_gift: "Eventgåva", admin_grant: "Admin-gåva", starter_step: "Kom igång", comeback_gift: "Comeback", duelligan: "Duelligan",
   pack: "Pack", chest_buy: "Kista", slot_buy: "Kistplats", trade_diamonds: "Byte (gav bort)",
+  diamonds_held: "Reserverade", diamonds_released: "Frisläppta",
 };
 
 /** The "Diamanter" tab: every source and sink per day, earned per active player vs. the target. */
@@ -90,6 +94,12 @@ export function AdminDiamondFlowPanel() {
               <th className="text-right px-3 py-2">Aktiva</th>
               <th className="text-right px-3 py-2">Per aktiv</th>
               <th className="text-right px-3 py-2">Byten*</th>
+              <th className="text-right px-3 py-2">Reserverat**</th>
+              <th className="text-right px-3 py-2">Frisläppt**</th>
+              <th className="text-right px-3 py-2">Duell reserverat**</th>
+              <th className="text-right px-3 py-2">Duell frisläppt**</th>
+              <th className="text-right px-3 py-2">Duellvinster*</th>
+              <th className="text-right px-3 py-2">Botduell netto***</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -100,6 +110,12 @@ export function AdminDiamondFlowPanel() {
               {SINKS.map((s) => <td key={s.key} className="text-right px-3 py-2">{num(flow.totals.sinks[s.key])}</td>)}
               <td /><td />
               <td className="text-right px-3 py-2">{num(flow.totals.tradeDiamonds)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.held)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.released)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.duellHeld)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.duellReleased)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.duellPayouts)}</td>
+              <td className="text-right px-3 py-2">{num(flow.totals.botduellNet)}</td>
             </tr>
             {rows.map((d) => (
               <tr key={d.date}>
@@ -114,13 +130,25 @@ export function AdminDiamondFlowPanel() {
                   )}
                 </td>
                 <td className="text-right px-3 py-2">{num(d.tradeDiamonds)}</td>
+                <td className="text-right px-3 py-2">{num(d.held)}</td>
+                <td className="text-right px-3 py-2">{num(d.released)}</td>
+                <td className="text-right px-3 py-2">{num(d.duellHeld)}</td>
+                <td className="text-right px-3 py-2">{num(d.duellReleased)}</td>
+                <td className="text-right px-3 py-2">{num(d.duellPayouts)}</td>
+                <td className="text-right px-3 py-2">{num(d.botduellNet)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="text-xs text-secondary">
-        * Diamanter som flyttats mellan spelare i byten. De skapas eller förstörs inte och räknas därför inte som intjänade eller spenderade.
+        * Diamanter som flyttats mellan spelare i byten respektive Duellvinster (förlorarens Insats till vinnaren). De skapas eller förstörs inte och räknas därför inte som intjänade eller spenderade.
+      </p>
+      <p className="text-xs text-secondary">
+        *** Botduell: utbetalda Diamanter (vinster) minus Diamanter som botten behöll (förluster). Visar om 15 💎-utbetalningen behöver justeras.
+      </p>
+      <p className="text-xs text-secondary">
+        ** Reserverade diamanter: lämnat en spelares saldo för ett byte respektive en Duell eller utmaning (egna kolumner) och kommit tillbaka. Räknas inte som intjänade eller spenderade.
       </p>
     </div>
   );

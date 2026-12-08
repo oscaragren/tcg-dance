@@ -87,31 +87,40 @@ A five-round game between two players, played turn by turn, where the winner tak
 _Avoid_: Battle, match, Goofspiel (in Swedish UI text)
 
 **Spelkort**:
-One of the five fixed game pieces, ranked from weakest to strongest, that every player holds in every Duell. Each is played exactly once per Duell. Spelkort are not Cards: nobody owns, collects, trades or upgrades them, and they exist only inside the Duell.
-_Avoid_: Card (a Card is always a collectible dance couple)
+One of the five slots of a player's Lineup, numbered 1 (weakest) to 5 (strongest), played exactly once per Duell. A Spelkort shows a Card from the player's Collection, but its strength is only its number: a template around the Card carries the number, so the Card's rarity and value never matter. Spelkort are not Cards.
+_Avoid_: Card (a Card is always a collectible dance couple), a-e (the old letters)
+
+**Lineup**:
+The five different Cards a player has chosen, one for each Spelkort 1 to 5, kept on the Duell page and changeable at any time. It must be complete to create, accept or take an Utmaning or start a Botduell; a Card that leaves the Collection leaves an empty slot, which never stops a Duell already in progress. Every player starts with one made of their five most recently gained Cards. An opponent never sees it as a whole: they see the numbers, and a Card only once its Spelkort has been played. A round that has been played keeps the Card that was shown when it was played. Peppe gets five random Cards from the Card pool for each Botduell.
+_Avoid_: Deck, hand
 
 **Poängkort**:
 One of the five face-up cards, worth 1 to 5 points, that decide what each round of a Duell is worth. Each is used once per Duell, in random order. Like Spelkort, they are not Cards.
 _Avoid_: Prize card, worth card
 
 **Insats**:
-The Diamonds each player puts into a Duell: at least 5 and with no upper limit against another player, always 10 in a Botduell. They leave the player's balance as soon as they create or accept an Öppen utmaning or Utmaning, and come back if it is cancelled, declined or expires. A Duell between players is zero-sum: no Diamonds are created or destroyed, they only move from loser to winner.
+The Diamonds each player puts into a Duell: at least 5 and with no upper limit against another player, always 10 in a Botduell. They leave the player's balance as soon as they make or accept an Utmaning, and come back if it is cancelled, declined or expires. A Duell between players is zero-sum: no Diamonds are created or destroyed, they only move from loser to winner.
 _Avoid_: Bet, wager, pot
 
-**Öppen utmaning**:
-A published offer of a Duell at a chosen Insats that any other player can take; the first player to take it starts the Duell straight away. It expires after 48 hours if nobody takes it, and its creator can cancel it until then.
-_Avoid_: Lobby, open game, listing
-
 **Utmaning**:
-An offer of a Duell at a chosen Insats sent to one specific player, who accepts or declines it. It expires after 48 hours unanswered.
+An offer of a Duell at a chosen Insats. It is created first, and then the creator chooses who gets it: it is either an Öppen utmaning or an Utmaning till en spelare. Its Insats is held only when that choice is made. It expires after 48 hours unanswered, and its creator can cancel it until then, but cannot change who it is for.
 _Avoid_: Challenge request, invite
 
+**Öppen utmaning**:
+An Utmaning that is open for every other player to take; the first player to take it starts the Duell straight away. A player can have at most 5 out at once; Utmaningar till en spelare have no such limit.
+_Avoid_: Lobby, open game, listing
+
+**Utmaning till en spelare**:
+An Utmaning sent to one specific player, who accepts or declines it.
+_Avoid_: Riktad utmaning (in UI text)
+
 **Botduell**:
-A Duell against the bar's bot instead of another player, at a fixed Insats of 10 Diamonds. The bot picks its Spelkort at random and plays at once. A win pays back 12 Diamonds, a draw gives the Insats back, and a loss keeps it. Unlike a Duell between players it is not zero-sum, and it never counts towards Duelligan.
+A Duell against the bar's bot instead of another player, at a fixed Insats of 10 Diamonds. The bot has a Lineup like any player and picks its Spelkort at random and plays at once. A win pays back 15 Diamonds, a draw gives the Insats back, and a loss keeps it. Unlike a Duell between players it is not zero-sum, and it never counts towards Duelligan.
 _Avoid_: AI game, practice match
 
 **Duelligan**:
 The weekly ranking of players by net Diamonds won in Duells against other players (Insatser won minus Insatser lost), counting each Duell in the week it finishes. Botduells don't count. Only players with at least 3 finished Duells that week are ranked, players still tied share the rank, and the top 10 win prizes when the week ends on Sunday at 22:00 Swedish time.
+It is shown as its own tab on the Topplista page, next to the Card ranking, which is what Topplista alone means.
 _Avoid_: Topplista (that is the Card ranking), leaderboard, league table
 
 **Favorit**:
@@ -125,7 +134,7 @@ The single in-game currency, earned daily and from Achievements and Chests, spen
 _Avoid_: Gems, coins
 
 **Reserverade diamanter**:
-Diamonds that have left a player's balance but are still tied to something unfinished: an Insats in an Öppen utmaning, Utmaning or Duell in progress, or Diamonds offered in a pending Trade. They return or move on when that thing ends.
+Diamonds that have left a player's balance but are still tied to something unfinished: an Insats in an Utmaning or Duell in progress, or Diamonds offered in a pending Trade. They return or move on when that thing ends.
 _Avoid_: Locked, frozen, escrow (in Swedish UI text)
 
 **Chest**:

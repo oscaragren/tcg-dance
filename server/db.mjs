@@ -171,7 +171,10 @@ db.exec(`
   -- Lightweight timeline of economy actions: 'pack' (quantity packs bought for
   -- diamonds), 'daily' (diamonds claimed), 'streak_bonus' (Streak bonus), 'weekly_goal' (Weekly goal payout), 'achievement' (Achievement payout), 'chest_buy' (diamonds spent),
   -- 'chest_open' (diamonds won, quantity = cards won), 'admin_grant' (manual grant, with reason),
-  -- 'trade_diamonds' (Diamonds moved between players in an accepted Trade; neither earned nor spent).
+  -- 'trade_diamonds' (Diamonds moved between players in an accepted Trade; neither earned nor spent),
+  -- 'diamonds_held' / 'diamonds_released' (Diamonds put into or returned from a reservation; neither earned nor spent),
+  -- 'duell_diamonds' (an Insats moving from the Duell's loser to its winner; neither earned nor spent),
+  -- 'botduell_created' (the 5 Diamonds a won Botduell pays on top of the Insats) and 'botduell_kept' (a lost Botduell's Insats, kept by the bar).
   CREATE TABLE IF NOT EXISTS game_events (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id        TEXT NOT NULL REFERENCES users(id),
@@ -183,6 +186,102 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_game_events_created ON game_events(created_at);
   CREATE INDEX IF NOT EXISTS idx_game_events_user ON game_events(user_id);
+`);
+
+// Reserverade diamanter: Diamonds deducted from a balance but tied to something
+// unfinished (a Trade, later Duell stakes). See reservations.mjs.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS reservations (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     TEXT NOT NULL REFERENCES users(id),
+    source_type TEXT NOT NULL,
+    source_id   TEXT NOT NULL,
+    amount      INTEGER NOT NULL CHECK (amount > 0),
+    created_at  TEXT NOT NULL,
+    UNIQUE (source_type, source_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_reservations_user ON reservations(user_id);
+`);
+
+// Duell (see server/duell/). One row per Utmaning or Duell: `status` moves
+// pending -> active -> finished, or pending -> declined / cancelled (later also
+// expired). `opponent_user_id` is NULL for a future Öppen utmaning. `poang_order`
+// is the secret Poängkort order (JSON); only the current round's card is ever
+// shown. One duell_rounds row exists per round started; a Spelkort column stays
+// NULL until that player has played, and is never returned until both have.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS duells (
+    id               TEXT PRIMARY KEY,
+    challenger_user_id TEXT NOT NULL REFERENCES users(id),
+    opponent_user_id TEXT REFERENCES users(id),
+    insats           INTEGER NOT NULL CHECK (insats > 0),
+    status           TEXT NOT NULL,
+    created_at       TEXT NOT NULL,
+    started_at       TEXT,
+    finished_at      TEXT,
+    poang_order      TEXT,
+    result           TEXT,
+    -- 1 for a Botduell (opponent_user_id is NULL then, like an unstarted Öppen utmaning, so this is the explicit marker).
+    is_bot           INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_duells_challenger ON duells(challenger_user_id);
+  CREATE INDEX IF NOT EXISTS idx_duells_opponent ON duells(opponent_user_id);
+  CREATE TABLE IF NOT EXISTS duell_rounds (
+    duell_id            TEXT NOT NULL REFERENCES duells(id),
+    round_no            INTEGER NOT NULL,
+    poangkort           INTEGER NOT NULL,
+    challenger_spelkort INTEGER,
+    opponent_spelkort   INTEGER,
+    started_at          TEXT NOT NULL,
+    PRIMARY KEY (duell_id, round_no)
+  );
+`);
+
+// Lineup: a player's five Spelkort slots (1 weakest .. 5 strongest), each with
+// one distinct Card. An empty slot has no row. The triggers empty a slot the
+// moment its Card's last Copy leaves the Collection (Trade, upgrade, reset), so
+// no removal path has to know about the Lineup. See server/duell/lineup.mjs.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS lineups (
+    user_id TEXT NOT NULL REFERENCES users(id),
+    slot    INTEGER NOT NULL CHECK (slot BETWEEN 1 AND 5),
+    card_id TEXT NOT NULL,
+    PRIMARY KEY (user_id, slot),
+    UNIQUE (user_id, card_id)
+  );
+  CREATE TRIGGER IF NOT EXISTS lineups_card_deleted AFTER DELETE ON owned_cards
+  BEGIN
+    DELETE FROM lineups WHERE user_id = OLD.user_id AND card_id = OLD.card_id
+      AND NOT EXISTS (SELECT 1 FROM owned_cards WHERE user_id = OLD.user_id AND card_id = OLD.card_id);
+  END;
+  CREATE TRIGGER IF NOT EXISTS lineups_card_moved AFTER UPDATE OF user_id ON owned_cards
+  BEGIN
+    DELETE FROM lineups WHERE user_id = OLD.user_id AND card_id = OLD.card_id
+      AND NOT EXISTS (SELECT 1 FROM owned_cards WHERE user_id = OLD.user_id AND card_id = OLD.card_id);
+  END;
+`);
+
+// Cards shown by played Spelkort (snapshot per round and side; NULL = none stored, e.g. rounds
+// from before Cards in Duells) and Peppe's five Cards (JSON list by Spelkort) for a Botduell.
+for (const [table, column] of [["duell_rounds", "challenger_card"], ["duell_rounds", "opponent_card"], ["duells", "bot_lineup"]]) {
+  if (db.prepare(`SELECT COUNT(*) as n FROM pragma_table_info('${table}') WHERE name = ?`).get(column).n === 0) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+  }
+}
+
+if (db.prepare("SELECT COUNT(*) as n FROM pragma_table_info('duells') WHERE name = 'is_bot'").get().n === 0) {
+  db.exec("ALTER TABLE duells ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0");
+}
+
+// Favoriter: one row per bookmark, private to `user_id` (never exposed to
+// `favorite_user_id`). See server/favoriter.mjs.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS favoriter (
+    user_id          TEXT NOT NULL REFERENCES users(id),
+    favorite_user_id TEXT NOT NULL REFERENCES users(id),
+    created_at       TEXT NOT NULL,
+    PRIMARY KEY (user_id, favorite_user_id)
+  );
 `);
 
 // Weekly goals. Progress is kept per player, per goal, per week (week_start is
@@ -302,6 +401,32 @@ db.exec(`
     diamonds   INTEGER NOT NULL DEFAULT 0,
     card_ids   TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY (year, day, user_id)
+  );
+  -- Duelligan payouts: one row per settled week (its final top, kept for "last
+  -- week") and one prize per winner. A prize stays until its Packs are opened.
+  CREATE TABLE IF NOT EXISTS duelligan_weeks (
+    week_start TEXT PRIMARY KEY,
+    week_end   TEXT NOT NULL,
+    settled_at TEXT NOT NULL,
+    top        TEXT NOT NULL
+  );
+  -- Players an admin has left out of a week's Duelligan prizes (reversible until the week is paid out).
+  CREATE TABLE IF NOT EXISTS duelligan_exclusions (
+    week_start TEXT NOT NULL,
+    user_id    TEXT NOT NULL,
+    PRIMARY KEY (week_start, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS duelligan_prizes (
+    id           TEXT PRIMARY KEY,
+    week_start   TEXT NOT NULL,
+    user_id      TEXT NOT NULL,
+    rank         INTEGER NOT NULL,
+    diamonds     INTEGER NOT NULL,
+    chest_type   TEXT,
+    packs_total  INTEGER NOT NULL DEFAULT 0,
+    packs_opened INTEGER NOT NULL DEFAULT 0,
+    collected_at TEXT,
+    UNIQUE (week_start, user_id)
   );
   CREATE TABLE IF NOT EXISTS event_gift_claims (
     event_id   TEXT NOT NULL,

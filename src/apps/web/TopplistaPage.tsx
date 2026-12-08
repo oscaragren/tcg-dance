@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/shared/ui/button";
 import type { AuthUser } from "../../types/auth";
 import type { LeaderboardEntry } from "../../types/game";
 import { fetchLeaderboard } from "../../utils/gameApi";
+import { DuelliganSection } from "./DuelliganSection";
 
 type TopplistaPageProps = { currentUser: AuthUser | null };
 
@@ -13,6 +14,10 @@ export function TopplistaPage({ currentUser }: TopplistaPageProps) {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(!!currentUser);
   const [error, setError] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "duelligan" ? "duelligan" : "samlare";
+  const selectTab = (t: "samlare" | "duelligan") =>
+    setSearchParams(t === "duelligan" ? { tab: "duelligan" } : {}, { replace: true });
 
   useEffect(() => {
     if (!currentUser) return;
@@ -38,14 +43,33 @@ export function TopplistaPage({ currentUser }: TopplistaPageProps) {
     <main className="mx-auto flex max-w-md flex-col gap-3 py-3">
       <header className="px-4">
         <h1 className="font-display text-xl font-bold">Topplista</h1>
-        <p className="text-sm text-secondary">
-          Poäng för unika kort: legendary 20, epic 10, rare 5, common 1. Vid lika avgör flest unika legendary, sedan epic och rare.
-        </p>
+        {tab === "samlare" && (
+          <p className="text-sm text-secondary">
+            Poäng för unika kort: legendary 20, epic 10, rare 5, common 1. Vid lika avgör flest unika legendary, sedan epic och rare.
+          </p>
+        )}
       </header>
 
-      {error && <p className="px-4 text-sm text-danger">{error}</p>}
+      <div role="tablist" className="mx-4 grid grid-cols-2 gap-1 rounded-xl border bg-surface p-1">
+        {([["samlare", "Samlare"], ["duelligan", "Duelligan"]] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => selectTab(key)}
+            className={`min-h-10 rounded-lg text-sm font-semibold transition-colors ${tab === key ? "bg-raised text-primary" : "text-secondary"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      {isLoading ? (
+      {tab === "duelligan" && <DuelliganSection />}
+
+      {tab === "samlare" && error && <p className="px-4 text-sm text-danger">{error}</p>}
+
+      {tab !== "samlare" ? null : isLoading ? (
         <div className="mx-4 rounded-xl border border-dashed border-hairline-strong bg-surface p-6 text-center text-secondary">
           Laddar topplista...
         </div>

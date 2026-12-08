@@ -22,7 +22,7 @@ async function parseErrorMessage(response: Response): Promise<string> {
   return "Unexpected server error.";
 }
 
-async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
+export async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     credentials: "include",
     headers: {
@@ -51,6 +51,16 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
  * call site having to remember to tell it.
  */
 export const DIAMONDS_EVENT = "tcg:diamonds";
+export const RESERVED_EVENT = "tcg:reserved";
+
+export type ReservedDiamonds = {
+  total: number;
+  reservations: { label: string; sourceType: string; sourceId: string; amount: number; createdAt: string }[];
+};
+
+export async function fetchReservedDiamonds(): Promise<ReservedDiamonds> {
+  return requestJson<ReservedDiamonds>("/api/game/reserved-diamonds", { method: "GET" });
+}
 
 function broadcastDiamonds(payload: unknown) {
   if (typeof window === "undefined" || !payload || typeof payload !== "object") return;
@@ -64,6 +74,9 @@ function broadcastDiamonds(payload: unknown) {
   if (typeof diamonds !== "number" || !Array.isArray(state?.ownedCardIds)) return;
 
   window.dispatchEvent(new CustomEvent<number>(DIAMONDS_EVENT, { detail: diamonds }));
+  if (typeof state?.reservedDiamonds === "number") {
+    window.dispatchEvent(new CustomEvent<number>(RESERVED_EVENT, { detail: state.reservedDiamonds }));
+  }
 }
 
 export async function fetchGameState(): Promise<GameState> {
@@ -182,6 +195,15 @@ export async function rejectTrade(tradeId: string): Promise<void> {
 
 export async function cancelTrade(tradeId: string): Promise<void> {
   await requestJson<unknown>(`/api/trade/${tradeId}/cancel`, { method: "POST" });
+}
+
+/** Favoriter: private, one-way bookmarks. */
+export async function fetchFavoriter(): Promise<UserSearchResult[]> {
+  return (await requestJson<{ favoriter: UserSearchResult[] }>("/api/favoriter", { method: "GET" })).favoriter;
+}
+
+export async function setFavorit(userId: string, favorit: boolean): Promise<void> {
+  await requestJson<unknown>(`/api/favoriter/${encodeURIComponent(userId)}`, { method: favorit ? "PUT" : "DELETE" });
 }
 
 export async function getPlayerProfile(userId: string): Promise<PlayerProfile> {

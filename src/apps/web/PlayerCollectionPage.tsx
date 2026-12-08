@@ -8,7 +8,7 @@ import { cards, rarityOrder, type CardRarity } from "../../data/cards";
 import { collections } from "../../data/packs";
 import type { AuthUser } from "../../types/auth";
 import type { PlayerProfile } from "../../types/game";
-import { getPlayerProfile } from "../../utils/gameApi";
+import { getPlayerProfile, setFavorit } from "../../utils/gameApi";
 
 type RarityFilter = "all" | CardRarity;
 
@@ -143,6 +143,9 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
                     <span className="text-diamonds">{rarityTally.rare} rare</span> ·{" "}
                     <span className="text-secondary">{rarityTally.common} common</span>
                   </p>
+                  <p className="text-sm text-secondary">
+                    Duell: {profile.record.won} vunna · {profile.record.drawn} oavgjorda · {profile.record.lost} förlorade
+                  </p>
                   {!profile.isSelf && (
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                       <Button
@@ -153,6 +156,19 @@ export function PlayerCollectionPage({ currentUser }: PlayerCollectionPageProps)
                         <Link to={`/byte/ny?anvandare=${profile.user.id}&namn=${encodeURIComponent(profile.user.username)}`}>
                           Föreslå byte
                         </Link>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={profile.isFavorit}
+                        aria-label={profile.isFavorit ? "Ta bort från favoriter" : "Lägg till som favorit"}
+                        onClick={() => {
+                          const next = !profile.isFavorit;
+                          setProfile({ ...profile, isFavorit: next });
+                          setFavorit(profile.user.id, next).catch(() => setProfile((p) => (p ? { ...p, isFavorit: !next } : p)));
+                        }}
+                      >
+                        {profile.isFavorit ? "★ Favorit" : "☆ Favorit"}
                       </Button>
                       <span className="text-xs text-secondary">
                         {forTradeTotal > 0

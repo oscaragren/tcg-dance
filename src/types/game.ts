@@ -5,6 +5,8 @@ export type GameState = {
   /** Cards the player has set to Behåll (kept out of Trades). */
   keptCardIds: string[];
   diamonds: number;
+  /** Reserverade diamanter: held for pending Trades (and later Duell Insatser). */
+  reservedDiamonds?: number;
   lastDailyClaimDate: string | null;
   canClaimDailyDiamonds: boolean;
   /** Today's daily claim before any streak bonus — higher during events. */
@@ -115,7 +117,7 @@ export const upgradeCardsRequired: Record<CardRarity, number | null> = {
   julkort: null,
 };
 
-export type UserSearchResult = { id: string; username: string };
+export type UserSearchResult = { id: string; username: string; isFavorit?: boolean };
 
 export type CardForTrade = { cardId: string; quantity: number };
 
@@ -142,6 +144,8 @@ export type PlayerProfile = {
   ownedCardIds: string[];
   cardsForTrade: CardForTrade[];
   isSelf: boolean;
+  isFavorit: boolean;
+  record: { won: number; drawn: number; lost: number };
 };
 
 export type MarketTraderForCard = { userId: string; username: string; quantity: number };
@@ -315,7 +319,21 @@ export type WaitingItem =
   | { type: "daily"; id: "daily"; diamonds: number }
   | { type: "starter_pack"; id: "starter-pack"; collectionId: string; label: string }
   | { type: "starter_step"; id: string; title: string; reward: number }
-  | { type: "comeback_gift"; id: "comeback-gift"; diamonds: number };
+  | { type: "comeback_gift"; id: "comeback-gift"; diamonds: number }
+  | { type: "duelligan_prize"; id: string; prize: DuelliganPrize };
+
+/** A Duelligan prize in Väntar på dig. Packs are opened one at a time from a Collection the player picks. */
+export type DuelliganPrize = {
+  id: string;
+  rank: number;
+  diamonds: number;
+  chestType: "bronze" | "silver" | "gold" | null;
+  packsTotal: number;
+  packsLeft: number;
+  collected: boolean;
+  /** Collections whose Pack is on sale now. */
+  collectionIds: string[];
+};
 
 /** The one-time "Välkommen tillbaka" summary for a returning player. */
 export type ComebackSummary = {

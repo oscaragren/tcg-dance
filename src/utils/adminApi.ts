@@ -119,7 +119,7 @@ export type AdminStats = {
     cardsOwned: number;
   };
   daily: { date: string; signups: number; activePlayers: number; packs: number; upgrades: number; trades: number }[];
-  diamondFlow: { daily: number; eventGifts: number; streakBonus: number; weeklyGoals: number; achievements: number; chestRewards: number; starterRewards: number; comebackGifts: number; julkalender: number; packs: number; chests: number; slots: number };
+  diamondFlow: { daily: number; eventGifts: number; streakBonus: number; weeklyGoals: number; achievements: number; chestRewards: number; starterRewards: number; comebackGifts: number; julkalender: number; duelligan: number; packs: number; chests: number; slots: number };
   upgradesByTier: { from: string; to: string; count: number; cardsPerUpgrade: number }[];
   leaders: Record<"packs" | "upgrades" | "trades" | "diamonds" | "collection", AdminLeader[]>;
   topCards: { cardId: string; rarity: string; copies: number; owners: number }[];
@@ -166,6 +166,7 @@ export type AdminUserDetail = {
   upgrades: AdminUpgrade[];
   /** Logged Diamond movements, newest first; grants carry their reason. */
   diamondHistory: { type: string; diamonds: number; reason: string | null; createdAt: string }[];
+  duell: { record: { won: number; drawn: number; lost: number }; reservedDiamonds: number };
 };
 
 export type AdminPoolEntry = {
@@ -421,12 +422,21 @@ export async function endAdminEvent(id: string): Promise<void> {
 
 export type AdminDiamondFlowDay = {
   date: string;
-  sources: { daily: number; streak: number; weeklyGoals: number; achievements: number; chestPayouts: number; eventGifts: number; adminGrants: number; starterRewards: number; comebackGifts: number; julkalender: number };
-  sinks: { packs: number; chests: number; slots: number };
+  sources: { daily: number; streak: number; weeklyGoals: number; achievements: number; chestPayouts: number; eventGifts: number; adminGrants: number; starterRewards: number; comebackGifts: number; julkalender: number; duelligan: number; botduellPayouts: number };
+  sinks: { packs: number; chests: number; slots: number; botduellKept: number };
   earned: number;
   spent: number;
   /** Diamonds moved between players in Trades: neither earned nor spent. */
   tradeDiamonds: number;
+  /** Duell Insatser held, given back, and paid from loser to winner (moving between players: neither earned nor spent). */
+  duellHeld: number;
+  duellReleased: number;
+  duellPayouts: number;
+  /** Botduell Diamonds paid out minus Diamonds the bot kept (created minus destroyed). */
+  botduellNet: number;
+  /** Diamonds put into reservations and returned from them: their own line, neither earned nor spent. */
+  held: number;
+  released: number;
   activePlayers: number;
   earnedPerActivePlayer: number | null;
 };
@@ -488,4 +498,56 @@ export type AdminJulkalender = {
 
 export async function fetchAdminJulkalender(year?: number): Promise<AdminJulkalender> {
   return adminRequest<AdminJulkalender>(`/api/admin/julkalender${year ? `?year=${year}` : ""}`, { method: "GET" });
+}
+
+export type AdminDuellPlayer = { id: string | null; username: string };
+export type AdminDuell = {
+  id: string;
+  status: "active" | "finished" | "cancelled_by_admin";
+  insats: number;
+  bot: boolean;
+  challenger: AdminDuellPlayer;
+  opponent: AdminDuellPlayer;
+  winner: AdminDuellPlayer | null;
+  result: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+export type AdminDuellChallenge = {
+  id: string;
+  kind: "open" | "directed";
+  insats: number;
+  createdAt: string;
+  creator: AdminDuellPlayer;
+  target: AdminDuellPlayer | null;
+};
+
+export async function fetchAdminDuells(kind?: "bot" | "player"): Promise<{ duells: AdminDuell[]; challenges: AdminDuellChallenge[] }> {
+  return adminRequest(`/api/admin/duells${kind ? `?kind=${kind}` : ""}`, { method: "GET" });
+}
+
+export type AdminDuelligan = {
+  weekStart: string;
+  weekEndsAt: string;
+  /** Ended weeks (ISO week starts) whose prizes have not been paid out yet; their exclusions can still change. */
+  unpaidWeeks: string[];
+  standings: { userId: string; username: string; rank: number | null; net: number; duells: number; excluded: boolean; banned: boolean }[];
+  par: { a: { userId: string; username: string }; b: { userId: string; username: string }; duells: number; netToA: number }[];
+};
+
+export async function fetchAdminDuelligan(week?: string): Promise<AdminDuelligan> {
+  return adminRequest(`/api/admin/duelligan${week ? `?week=${encodeURIComponent(week)}` : ""}`, { method: "GET" });
+}
+
+export async function setAdminDuelliganExclusion(userId: string, excluded: boolean, week?: string): Promise<{ ok: true }> {
+  return adminRequest(`/api/admin/duelligan/exclusions/${userId}${week ? `?week=${encodeURIComponent(week)}` : ""}`, { method: excluded ? "POST" : "DELETE" });
+}
+
+export async function cancelAdminDuell(id: string): Promise<{ ok: true }> {
+  return adminRequest(`/api/admin/duells/${id}/cancel`, { method: "POST" });
+}
+
+export async function cancelAdminChallenge(id: string): Promise<{ ok: true }> {
+  return adminRequest(`/api/admin/challenges/${id}/cancel`, { method: "POST" });
 }
