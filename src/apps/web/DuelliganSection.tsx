@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Duelligan, DuelliganPlacePrize } from "../../types/duell";
+import type { Duelligan } from "../../types/duell";
 import { fetchDuelligan } from "../../utils/duellApi";
 import { useNow } from "../../utils/useNow";
 
@@ -22,13 +22,6 @@ const PODIUM: Record<number, { medal: string; style: string }> = {
   3: { medal: "🥉", style: "bg-[#cd7f32]/15 shadow-[inset_3px_0_0_#cd7f32]" },
 };
 
-const CHEST_NAME = { bronze: "bronskista", silver: "silverkista", gold: "guldkista" };
-
-const reward = (p: DuelliganPlacePrize) =>
-  [`${p.diamonds} diamanter`, p.chestType && CHEST_NAME[p.chestType], p.packs > 0 && `${p.packs} pack`]
-    .filter(Boolean)
-    .join(" + ");
-
 /** Weekly Duelligan standings with the viewer's own row and a countdown to the week's end. */
 export function DuelliganSection({ reloadKey }: { reloadKey?: unknown }) {
   const [data, setData] = useState<Duelligan | null>(null);
@@ -43,19 +36,6 @@ export function DuelliganSection({ reloadKey }: { reloadKey?: unknown }) {
       <p className="text-sm text-secondary">
         Veckan slutar om {countdown(Date.parse(data.weekEndsAt) - now)}. Minst {MIN_DUELLS} Duell mot andra spelare för att rankas.
       </p>
-      <div className="overflow-hidden rounded-xl border bg-surface">
-        <h2 className="px-4 pt-2 text-sm font-semibold">Veckans priser</h2>
-        <ul className="mt-1 divide-y">
-          {data.prizes.map((p) => (
-            <li key={p.from} className={`flex items-center gap-3 px-4 py-2 text-sm ${PODIUM[p.from]?.style ?? ""}`}>
-              <span className="w-10 shrink-0 text-secondary">
-                {PODIUM[p.from]?.medal ?? `${p.from}–${p.to}`}
-              </span>
-              <span className="flex-1">{reward(p)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
       {top.length > 0 ? (
         <ol className="divide-y overflow-hidden rounded-xl border bg-surface">
           {top.map((r) => (

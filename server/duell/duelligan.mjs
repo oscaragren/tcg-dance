@@ -101,7 +101,7 @@ export function createDuelligan({ db, clock, grants, newId = () => crypto.random
 
   const strip = ({ userId, ...rest }) => rest;
 
-  /** The top 10 (ties at 10th included), the viewer's own row, the week's end and what each placement wins. */
+  /** The top 10 (ties at 10th included), the viewer's own row and the week's end. */
   function standings(viewerId) {
     const now = clock.now();
     const week = weekBounds(now);
@@ -116,10 +116,6 @@ export function createDuelligan({ db, clock, grants, newId = () => crypto.random
       },
       weekEndsAt: new Date(week.end).toISOString(),
       lastWeek: lastWeek(week),
-      prizes: [
-        ...PRIZES.map(({ rank, ...prize }) => ({ from: rank, to: rank, ...prize })),
-        { from: PRIZES.length + 1, to: TOP_SIZE, ...DEFAULT_PRIZE },
-      ],
     };
   }
 
