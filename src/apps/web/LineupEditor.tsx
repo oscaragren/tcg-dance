@@ -22,7 +22,7 @@ export function LineupEditor({ onChange }: { onChange?: (lineup: Lineup) => void
     fetchGameState().then((s) => setOwned([...new Set(s.ownedCardIds)])).catch(() => {});
   }, []);
 
-  const pickable = useMemo(() => owned.flatMap((id) => cardById.get(id) ?? []), [owned]);
+  const pickable = useMemo(() => owned.flatMap((id) => cardById.get(id) ?? []).filter((c) => c.rarity !== "julkort"), [owned]);
 
   async function pick(cardId: string) {
     if (slot === null) return;
@@ -41,10 +41,10 @@ export function LineupEditor({ onChange }: { onChange?: (lineup: Lineup) => void
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border bg-surface p-4">
-      {owned.length < 5 && !lineup.complete && (
-        <p className="text-sm text-secondary">Du behöver fem olika kort för att få en Lineup ({owned.length}/5).</p>
+      {pickable.length < 5 && !lineup.complete && (
+        <p className="text-sm text-secondary">Du behöver fem olika kort för att få en Lineup ({pickable.length}/5).</p>
       )}
-      {!lineup.complete && owned.length >= 5 && <p className="text-sm text-secondary">Fyll din Lineup: välj en plats och sedan ett kort.</p>}
+      {!lineup.complete && pickable.length >= 5 && <p className="text-sm text-secondary">Fyll din Lineup: välj en plats och sedan ett kort.</p>}
       <ol className="grid grid-cols-5 gap-2">
         {SLOTS.map((n) => {
           const card = cardById.get(lineup.cards[n - 1] ?? "");

@@ -6,7 +6,10 @@ import { fakeClock, seededRandom, startTestApp, TEST_CATALOG } from "./harness.m
 // yields the next Card in id order (a1, a2, ...), so the gain order is known.
 const CATALOG = {
   ...TEST_CATALOG,
-  cards: ["a1", "a2", "a3", "a4", "a5", "a6"].map((id) => ({ id, collectionId: "test", rarity: "common", name: id })),
+  cards: [
+    ...["a1", "a2", "a3", "a4", "a5", "a6"].map((id) => ({ id, collectionId: "test", rarity: "common", name: id })),
+    { id: "jul", collectionId: "test", rarity: "julkort", name: "jul" },
+  ],
   collections: [{ id: "test", label: "Test", pack: { label: "Test pack", cardCount: 1, price: 10 } }],
   copiesPerRarity: { common: 1, rare: 1, epic: 1, legendary: 1, special: 1 },
 };
@@ -99,4 +102,16 @@ test("trading a Lineup Card away empties its slot and the Trade still works", as
   // an empty slot can be filled again with a Card the player owns
   assert.equal((await setSlot(alice, 2, "a1")).status, 200);
   assert.deepEqual(await cards(alice), [null, "a1", "a3", "a4", "a5"]);
+});
+
+test("a Julkort can't be put in a Lineup, and a Julkort already there is removed at boot", async () => {
+  await buy(alice, 5);
+  const grant = (cardId) => t.db.prepare("INSERT INTO owned_cards (user_id, card_id) VALUES (?, ?)").run(alice.userId, cardId);
+  grant("jul");
+  assert.equal((await setSlot(alice, 1, "jul")).status, 400);
+  assert.equal((await replace(alice, ["jul", "a2", "a3", "a4", "a5"])).status, 400);
+  assert.deepEqual(await cards(alice), ["a1", "a2", "a3", "a4", "a5"]);
+  t.db.prepare("UPDATE lineups SET card_id = 'jul' WHERE user_id = ? AND slot = 1").run(alice.userId);
+  t.lineupBoot();
+  assert.deepEqual(await cards(alice), [null, "a2", "a3", "a4", "a5"]);
 });

@@ -559,7 +559,7 @@ function buildWeeklyGoalsResponse(userId) {
   };
 }
 
-const lineup = createLineup({ db });
+const lineup = createLineup({ db, canPlay: (id) => cardById.get(id)?.rarity !== "julkort" });
 lineup.autofillAll(); // first boot after release; a no-op for players who already have a Lineup
 
 // Every Copy a player receives goes through here so the "ever held" record

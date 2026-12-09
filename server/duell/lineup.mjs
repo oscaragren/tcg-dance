@@ -11,16 +11,22 @@ export class LineupError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-/** @param {{ db: import("better-sqlite3").Database }} deps */
-export function createLineup({ db }) {
+/**
+ * @param {{ db: import("better-sqlite3").Database,
+ *           canPlay?: (cardId: string) => boolean }} deps  canPlay: false for a Card that may not be in a
+ *   Lineup (a Julkort is a keepsake, never played in a Duell).
+ */
+export function createLineup({ db, canPlay = () => true }) {
   const rows = db.prepare("SELECT slot, card_id FROM lineups WHERE user_id = ?");
   const owns = db.prepare("SELECT 1 FROM owned_cards WHERE user_id = ? AND card_id = ? LIMIT 1");
   const clear = db.prepare("DELETE FROM lineups WHERE user_id = ?");
   const put = db.prepare("INSERT INTO lineups (user_id, slot, card_id) VALUES (?, ?, ?)");
   // Newest Card first: a Card's age is its newest Copy.
-  const recent = db.prepare(
-    "SELECT card_id FROM owned_cards WHERE user_id = ? GROUP BY card_id ORDER BY MAX(id) DESC LIMIT ?",
+  const recentAll = db.prepare(
+    "SELECT card_id FROM owned_cards WHERE user_id = ? GROUP BY card_id ORDER BY MAX(id) DESC",
   );
+  const lineupCards = db.prepare("SELECT user_id, card_id FROM lineups");
+  const dropSlot = db.prepare("DELETE FROM lineups WHERE user_id = ? AND card_id = ?");
   const playersWithoutLineup = db.prepare(
     `SELECT user_id FROM owned_cards WHERE user_id NOT IN (SELECT user_id FROM lineups)
      GROUP BY user_id HAVING COUNT(DISTINCT card_id) >= ${LINEUP_SIZE}`,
@@ -48,6 +54,7 @@ export function createLineup({ db }) {
     }
     if (new Set(list).size !== LINEUP_SIZE) throw new LineupError(400, "Alla fem kort i Lineup måste vara olika.");
     if (list.some((c) => !owns.get(userId, c))) throw new LineupError(400, "Du äger inte alla kort du valde.");
+    if (list.some((c) => !canPlay(c))) throw new LineupError(400, "Julkort kan inte användas i Duell.");
     write(userId, list);
     return view(userId);
   });
@@ -56,6 +63,7 @@ export function createLineup({ db }) {
   const setSlot = db.transaction((userId, slot, cardId) => {
     if (!Number.isInteger(slot) || slot < 1 || slot > LINEUP_SIZE) throw new LineupError(400, "Okänd plats i Lineup.");
     if (typeof cardId !== "string" || !owns.get(userId, cardId)) throw new LineupError(400, "Du äger inte det kortet.");
+    if (!canPlay(cardId)) throw new LineupError(400, "Julkort kan inte användas i Duell.");
     const current = cards(userId);
     const from = current.indexOf(cardId);
     const displaced = current[slot - 1];
@@ -68,13 +76,14 @@ export function createLineup({ db }) {
   /** A player with five different Cards and no Lineup gets their five newest, oldest in slot 1. */
   function autofill(userId) {
     if (rows.all(userId).length > 0) return;
-    const newest = recent.all(userId, LINEUP_SIZE).map((r) => r.card_id);
+    const newest = recentAll.all(userId).map((r) => r.card_id).filter(canPlay).slice(0, LINEUP_SIZE);
     if (newest.length < LINEUP_SIZE) return;
     write(userId, newest.reverse());
   }
 
-  /** Boot migration: idempotent, only touches players without a Lineup. */
+  /** Boot migration: idempotent. Empties slots holding a Card that may not be played, then fills Lineup-less players. */
   function autofillAll() {
+    for (const r of lineupCards.all()) if (!canPlay(r.card_id)) dropSlot.run(r.user_id, r.card_id);
     for (const { user_id } of playersWithoutLineup.all()) autofill(user_id);
   }
 
