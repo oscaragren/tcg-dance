@@ -114,4 +114,9 @@ test("a Julkort can't be put in a Lineup, and a Julkort already there is removed
   t.db.prepare("UPDATE lineups SET card_id = 'jul' WHERE user_id = ? AND slot = 1").run(alice.userId);
   t.lineupBoot();
   assert.deepEqual(await cards(alice), [null, "a2", "a3", "a4", "a5"]);
+  // Rounds already played keep the Spelkort but lose a Julkort skin.
+  t.db.prepare("INSERT INTO duells (id, challenger_user_id, opponent_user_id, insats, status, created_at) VALUES ('d1', ?, ?, 1, 'finished', '2026-01-01')").run(alice.userId, alice.userId);
+  t.db.prepare("INSERT INTO duell_rounds (duell_id, round_no, poangkort, started_at, challenger_spelkort, challenger_card) VALUES ('d1', 1, 1, '2026-01-01', 5, 'jul')").run();
+  t.lineupBoot();
+  assert.deepEqual(t.db.prepare("SELECT challenger_spelkort s, challenger_card c FROM duell_rounds WHERE duell_id = 'd1'").get(), { s: 5, c: null });
 });

@@ -26,6 +26,8 @@ export function createLineup({ db, canPlay = () => true }) {
     "SELECT card_id FROM owned_cards WHERE user_id = ? GROUP BY card_id ORDER BY MAX(id) DESC",
   );
   const lineupCards = db.prepare("SELECT user_id, card_id FROM lineups");
+  const scrubChallenger = db.prepare("UPDATE duell_rounds SET challenger_card = NULL WHERE challenger_card = ?");
+  const scrubOpponent = db.prepare("UPDATE duell_rounds SET opponent_card = NULL WHERE opponent_card = ?");
   const dropSlot = db.prepare("DELETE FROM lineups WHERE user_id = ? AND card_id = ?");
   const playersWithoutLineup = db.prepare(
     `SELECT user_id FROM owned_cards WHERE user_id NOT IN (SELECT user_id FROM lineups)
@@ -81,8 +83,16 @@ export function createLineup({ db, canPlay = () => true }) {
     write(userId, newest.reverse());
   }
 
-  /** Boot migration: idempotent. Empties slots holding a Card that may not be played, then fills Lineup-less players. */
+  /**
+   * Boot migration: idempotent. Empties slots holding a Card that may not be played (also in rounds already
+   * played, where it is only a skin), then fills Lineup-less players.
+   */
   function autofillAll() {
+    for (const { card_id } of db.prepare("SELECT challenger_card AS card_id FROM duell_rounds UNION SELECT opponent_card FROM duell_rounds").all()) {
+      if (card_id === null || canPlay(card_id)) continue;
+      scrubChallenger.run(card_id);
+      scrubOpponent.run(card_id);
+    }
     for (const r of lineupCards.all()) if (!canPlay(r.card_id)) dropSlot.run(r.user_id, r.card_id);
     for (const { user_id } of playersWithoutLineup.all()) autofill(user_id);
   }
