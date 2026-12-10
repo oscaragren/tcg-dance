@@ -89,6 +89,8 @@ export type DuellView = {
 export type DuelliganRow = { username: string; rank: number | null; net: number; duells: number };
 export type Duelligan = {
   top: (DuelliganRow & { rank: number })[];
+  /** Everyone with 3+ Duells this week, ranked; the top 10 are the prize winners. */
+  ranked: (DuelliganRow & { rank: number })[];
   you: DuelliganRow & { qualified: boolean };
   weekEndsAt: string;
   /** The previous week's final top (ties at 10th included), once its prizes are paid. */

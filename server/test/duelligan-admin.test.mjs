@@ -55,6 +55,7 @@ test("admin sees the full standings, not just the top 10, with unqualified playe
   await duell(x, y, 10);
   const s = await full();
   assert.equal((await standings(x)).top.length, 10);
+  assert.equal((await standings(x)).ranked.length, 12); // everyone with 3+ Duells stays visible
   const ranked = s.standings.filter((r) => r.rank !== null);
   assert.equal(ranked.length, 12);
   assert.equal(ranked[0].net, 45);

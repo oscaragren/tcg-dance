@@ -120,6 +120,7 @@ _Avoid_: AI game, practice match
 
 **Duelligan**:
 The weekly ranking of players by net Diamonds won in Duells against other players (Insatser won minus Insatser lost), counting each Duell in the week it finishes. Botduells don't count. Only players with at least 3 finished Duells that week are ranked, players still tied share the rank, and the top 10 win prizes when the week ends on Sunday at 22:00 Swedish time.
+The standings list every ranked player, with the top 10 highlighted and the top 3 as gold, silver and bronze.
 It is shown as its own tab on the Topplista page, next to the Card ranking, which is what Topplista alone means.
 _Avoid_: Topplista (that is the Card ranking), leaderboard, league table
 

@@ -4,6 +4,7 @@ import { fetchDuelligan } from "../../utils/duellApi";
 import { useNow } from "../../utils/useNow";
 
 const MIN_DUELLS = 3;
+const TOP_SIZE = 10;
 
 function countdown(ms: number) {
   if (ms <= 0) return "0 min";
@@ -29,17 +30,17 @@ export function DuelliganSection({ reloadKey }: { reloadKey?: unknown }) {
   useEffect(() => { fetchDuelligan().then(setData).catch(() => {}); }, [reloadKey]);
 
   if (!data) return null;
-  const { top, you } = data;
-  const inTop = top.some((r) => r.username === you.username);
+  const { ranked, you } = data;
+  const inTop = ranked.some((r) => r.username === you.username);
   return (
     <section className="mx-4 flex flex-col gap-2">
       <p className="text-sm text-secondary">
         Veckan slutar om {countdown(Date.parse(data.weekEndsAt) - now)}. Minst {MIN_DUELLS} Duell mot andra spelare för att rankas.
       </p>
-      {top.length > 0 ? (
+      {ranked.length > 0 ? (
         <ol className="divide-y overflow-hidden rounded-xl border bg-surface">
-          {top.map((r) => (
-            <li key={r.username} className={`flex items-center gap-3 px-4 py-2 ${PODIUM[r.rank]?.style ?? ""} ${r.username === you.username ? "font-semibold" : ""}`}>
+          {ranked.map((r) => (
+            <li key={r.username} className={`flex items-center gap-3 px-4 py-2 ${PODIUM[r.rank]?.style ?? (r.rank <= TOP_SIZE ? "bg-accent/10" : "text-secondary")} ${r.username === you.username ? "font-semibold" : ""}`}>
               <span className="w-6 text-secondary">{PODIUM[r.rank]?.medal ?? r.rank}</span>
               <span className="flex-1 truncate">{r.username}</span>
               <span className="text-sm text-secondary">{r.duells} Duell</span>
