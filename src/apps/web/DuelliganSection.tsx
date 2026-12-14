@@ -77,6 +77,15 @@ export function DuelliganSection({ reloadKey }: { reloadKey?: unknown }) {
           <span>{net(you.net)}</span>
         </p>
       )}
+      <div className="rounded-xl border bg-surface px-4 py-3 text-sm">
+        <p className="mb-1 font-semibold">Priser varje vecka</p>
+        <ul className="space-y-0.5 text-secondary">
+          <li>🥇 Plats 1: 300 💎, en guldkista och 3 paket</li>
+          <li>🥈 Plats 2: 200 💎, en silverkista och 2 paket</li>
+          <li>🥉 Plats 3: 150 💎, en bronskista och 1 paket</li>
+          <li>Plats 4–10: 75 💎</li>
+        </ul>
+      </div>
     </section>
   );
 }
