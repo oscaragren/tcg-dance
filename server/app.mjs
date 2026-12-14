@@ -3105,6 +3105,19 @@ const stmtLuckaOpens = db.prepare("SELECT * FROM lucka_opens WHERE user_id = ? A
 const stmtLuckaOpen = db.prepare("SELECT * FROM lucka_opens WHERE user_id = ? AND year = ? AND day = ?");
 const stmtPendingLuckor = db.prepare("SELECT * FROM lucka_opens WHERE user_id = ? AND claimed_at IS NULL ORDER BY year, day");
 
+// Undantag: affelover98 missed Lucka 13 for a specific reason, so it is opened
+// for them (its pack waits to be claimed) and their Julkort streak stays alive.
+// Runs at boot; INSERT OR IGNORE makes it a no-op once the row exists.
+if (julkalender?.year === 2026 && luckaRewardByDay.get(13)) {
+  const exempt = db.prepare("SELECT id FROM users WHERE lower(username) = 'affelover98'").get();
+  if (exempt) {
+    db.prepare(
+      `INSERT OR IGNORE INTO lucka_opens (year, day, user_id, reward, opened_at, claimed_at, diamonds, card_ids)
+       VALUES (2026, 13, ?, ?, ?, NULL, 0, '[]')`,
+    ).run(exempt.id, JSON.stringify(luckaRewardByDay.get(13)), iso(clock.now()));
+  }
+}
+
 /** The Lucka day today is in the configured calendar, or null outside 1–24 December. */
 function todaysLuckaDay() {
   return julkalender ? luckaDayOn(julkalender.year, todayIso()) : null;
