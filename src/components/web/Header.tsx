@@ -85,9 +85,11 @@ function DiamondBalance({ diamonds, reserved }: { diamonds: number | null; reser
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="min-h-11 whitespace-nowrap pr-1 text-sm text-secondary hover:text-text sm:pr-2"
+          className="min-h-11 whitespace-nowrap pr-1 text-xs text-secondary sm:text-sm hover:text-text sm:pr-2"
         >
-          · {reserved.toLocaleString("sv-SE")} reserverade
+          {/* Phones: shortened so the balance doesn't push over the logo. */}
+          <span className="sm:hidden" aria-label={`${reserved.toLocaleString("sv-SE")} reserverade`}>· {reserved >= 10_000 ? COMPACT.format(reserved) : reserved.toLocaleString("sv-SE")} res.</span>
+          <span className="hidden sm:inline">· {reserved.toLocaleString("sv-SE")} reserverade</span>
         </button>
       )}
       {open && reserved > 0 && (
