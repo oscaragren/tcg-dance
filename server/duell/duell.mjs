@@ -32,7 +32,7 @@ const limitMessage = (who) =>
  *           ensurePlayerState: (userId: string) => void, lineup: ReturnType<typeof import("./lineup.mjs").createLineup>,
  *           catalogCards: { id: string, name: string, rarity: string, collectionId: string }[] }} deps
  */
-export function createDuells({ db, clock, random, reservations, ensurePlayerState, lineup, catalogCards }) {
+export function createDuells({ db, clock, random, reservations, ensurePlayerState, lineup, catalogCards, onPlayerDuellFinished }) {
   const nowIso = () => new Date(clock.now()).toISOString();
   const cardsById = new Map(catalogCards.map((c) => [c.id, c]));
   /** A Card as the Duell views show it (the Card is only a skin), or null for an empty slot or an unknown id. */
@@ -342,6 +342,7 @@ export function createDuells({ db, clock, random, reservations, ensurePlayerStat
     const row = load(id);
     db.prepare("UPDATE duells SET status = 'finished', finished_at = ?, result = ? WHERE id = ? AND status = 'active'")
       .run(new Date(atMs).toISOString(), winner, id);
+    if (!row.is_bot) onPlayerDuellFinished?.(row.challenger_user_id, row.opponent_user_id);
     if (winner === "draw") { reservations.release(DUELL_SOURCE, id); return; }
     if (row.is_bot) {
       // Not zero-sum: the bar pays 5 on top of a won Insats, or keeps a lost one.

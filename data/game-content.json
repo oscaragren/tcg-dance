@@ -17,7 +17,8 @@
   },
   "weeklyGoals": [
     { "id": "packs", "kind": "packsOpened", "title": "Öppna 5 Packs", "target": 5, "reward": 100 },
-    { "id": "new-cards", "kind": "newCards", "title": "Få 3 nya kort", "target": 3, "reward": 100 },
+    { "id": "new-cards", "kind": "newCards", "title": "Få 3 nya kort", "target": 3, "reward": 100, "until": "2026-12-21" },
+    { "id": "player-duells", "kind": "playerDuells", "title": "Spela 10 spelardueller", "target": 10, "reward": 100, "from": "2026-12-21" },
     { "id": "trade", "kind": "tradeCompleted", "title": "Genomför 1 byte", "target": 1, "reward": 100 }
   ],
   "events": [

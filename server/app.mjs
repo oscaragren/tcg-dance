@@ -493,7 +493,8 @@ function todayIso() {
 // ── Weekly goals (game-content.json "weeklyGoals") ───────────────────────────
 // A fixed set of tasks that reset every Monday 00:00 Stockholm time. Each has a
 // `kind` saying what advances it: "packsOpened" (+1 per Pack), "newCards" (+1
-// per Card the player never held a Copy of before) or "tradeCompleted" (+1 per
+// per Card the player never held a Copy of before), "playerDuells" (+1 per finished
+// Duell against another player) or "tradeCompleted" (+1 per
 // accepted Trade in which the player received at least one such new Card).
 
 const weeklyGoalById = new Map(weeklyGoals.map((g) => [g.id, g]));
@@ -510,10 +511,16 @@ const stmtAddGoalProgress = db.prepare(
    ON CONFLICT (user_id, week_start, goal_id) DO UPDATE SET progress = progress + excluded.progress`,
 );
 
+/** The goals running this week: an optional `from` / `until` (Monday dates) limits the weeks a goal is on offer. */
+function activeWeeklyGoals() {
+  const week = weekStartIso();
+  return weeklyGoals.filter((g) => (!g.from || week >= g.from) && (!g.until || week < g.until));
+}
+
 function addWeeklyGoalProgress(userId, kind, amount = 1) {
   if (amount <= 0) return;
   const week = weekStartIso();
-  for (const goal of weeklyGoals) {
+  for (const goal of activeWeeklyGoals()) {
     if (goal.kind === kind) stmtAddGoalProgress.run(userId, week, goal.id, amount);
   }
 }
@@ -548,7 +555,7 @@ function buildWeeklyGoalsResponse(userId) {
   );
   return {
     weekStart: weekStartIso(),
-    goals: weeklyGoals.map((g) => {
+    goals: activeWeeklyGoals().map((g) => {
       const row = rows.get(g.id);
       const progress = Math.min(row?.progress ?? 0, g.target);
       return {
@@ -818,7 +825,10 @@ function reservationLabel(userId, r) {
 
 // ── Duell ─────────────────────────────────────────────────────────────────────
 // Rules, state and payouts live in server/duell/; this only wires it in.
-const duells = createDuells({ db, clock, random, reservations, ensurePlayerState, lineup, catalogCards: allCards });
+const duells = createDuells({
+  db, clock, random, reservations, ensurePlayerState, lineup, catalogCards: allCards,
+  onPlayerDuellFinished: (...userIds) => { for (const id of userIds) addWeeklyGoalProgress(id, "playerDuells", 1); },
+});
 const duelligan = createDuelligan({
   db, clock,
   grants: {
@@ -3105,16 +3115,17 @@ const stmtLuckaOpens = db.prepare("SELECT * FROM lucka_opens WHERE user_id = ? A
 const stmtLuckaOpen = db.prepare("SELECT * FROM lucka_opens WHERE user_id = ? AND year = ? AND day = ?");
 const stmtPendingLuckor = db.prepare("SELECT * FROM lucka_opens WHERE user_id = ? AND claimed_at IS NULL ORDER BY year, day");
 
-// Undantag: affelover98 missed Lucka 13 for a specific reason, so it is opened
-// for them (its pack waits to be claimed) and their Julkort streak stays alive.
-// Runs at boot; INSERT OR IGNORE makes it a no-op once the row exists.
-if (julkalender?.year === 2026 && luckaRewardByDay.get(13)) {
+// Boot-time backfill of individual Luckor (INSERT OR IGNORE, a no-op once present).
+if (julkalender?.year === 2026) {
   const exempt = db.prepare("SELECT id FROM users WHERE lower(username) = 'affelover98'").get();
   if (exempt) {
-    db.prepare(
-      `INSERT OR IGNORE INTO lucka_opens (year, day, user_id, reward, opened_at, claimed_at, diamonds, card_ids)
-       VALUES (2026, 13, ?, ?, ?, NULL, 0, '[]')`,
-    ).run(exempt.id, JSON.stringify(luckaRewardByDay.get(13)), iso(clock.now()));
+    for (const day of [13, 18]) {
+      if (!luckaRewardByDay.get(day)) continue;
+      db.prepare(
+        `INSERT OR IGNORE INTO lucka_opens (year, day, user_id, reward, opened_at, claimed_at, diamonds, card_ids)
+         VALUES (2026, ?, ?, ?, ?, NULL, 0, '[]')`,
+      ).run(day, exempt.id, JSON.stringify(luckaRewardByDay.get(day)), iso(clock.now()));
+    }
   }
 }
 
